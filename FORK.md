@@ -43,9 +43,11 @@ normal build instructions instead; the host changes here do not require it.
 
 ## Publish it
 
-The public copy is
-<https://asteroidb612.github.io/rocrograd/web/edit.html?example=rocrograd>,
-served by GitHub Pages from the `gh-pages` branch of `asteroidb612/rocrograd`.
+The public copy is <https://asteroidb612.github.io/rocrograd/>, served by
+GitHub Pages from the `gh-pages` branch of `asteroidb612/rocrograd`. The publish
+script makes the root page the editor, opening the neuron-with-dsl example, and
+moves Roclet's home page to `home.html`. Use `--preview` to serve that layout
+locally.
 After fetching the runtime and testing locally, deploy from the repository root:
 
 ```bash

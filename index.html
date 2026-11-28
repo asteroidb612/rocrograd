@@ -1,52 +1,421 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-startup="loading" data-default-example="rocrograd">
 <head>
 <meta charset="utf-8">
+<base href="web/">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="Write Roc code alongside notes, equations, and images, with all dependent results updating automatically. Run notebooks in your browser or as regular Roc apps, or export them as Markdown documents.">
-<title>Roclet — Reactive notebooks in Roc</title>
+<title>Roclet</title>
+<link rel="icon" href="./assets/favicon.svg" type="image/svg+xml">
 <script>
-(()=>{const system=matchMedia('(prefers-color-scheme: dark)');let preference='system';try{preference=localStorage.getItem('roclet.theme')||'system';}catch{}const apply=()=>document.documentElement.dataset.theme=preference==='dark'||(preference==='system'&&system.matches)?'dark':'light';apply();system.addEventListener('change',apply);addEventListener('storage',e=>{if(e.key==='roclet.theme'||e.key===null){preference=e.newValue||'system';apply();}});})();
+// Apply before paint; preferences never become part of a notebook.
+(() => {
+  addEventListener('roclet-startup-error', ({detail:error}) => {
+    document.documentElement.dataset.startup = 'error';
+    document.getElementById('startup').setAttribute('role', 'alert');
+    document.getElementById('startup-message').textContent = `Roclet could not start. ${error?.message ?? 'Reload the page to try again.'}`;
+    document.getElementById('startup-actions').hidden = false;
+  });
+  const key = 'roclet.theme';
+  const allowed = ['system', 'light', 'dark'];
+  const system = matchMedia('(prefers-color-scheme: dark)');
+  let preference = 'system';
+  try { const saved = localStorage.getItem(key); if (allowed.includes(saved)) preference = saved; } catch {}
+  const apply = () => {
+    document.documentElement.dataset.theme = preference === 'system' ? (system.matches ? 'dark' : 'light') : preference;
+    for (const button of document.querySelectorAll('#theme button[data-theme]')) button.setAttribute('aria-pressed', button.dataset.theme === preference);
+  };
+  apply();
+  system.addEventListener('change', apply);
+  addEventListener('storage', event => {
+    if (event.key === key || event.key === null) {
+      preference = allowed.includes(event.newValue) ? event.newValue : 'system'; apply();
+    }
+  });
+  addEventListener('DOMContentLoaded', () => {
+    document.getElementById('startup-reload').onclick = () => location.reload();
+    apply();
+    document.getElementById('theme').addEventListener('click', event => {
+      const button = event.target.closest('button[data-theme]');
+      if (!button) return;
+      preference = button.dataset.theme; apply();
+      try { localStorage.setItem(key, preference); } catch {}
+    });
+  });
+})();
 </script>
-<link rel="icon" type="image/svg+xml" href="web/assets/favicon.svg">
-<link rel="stylesheet" href="web/home.css">
-<script type="module" src="web/home.mjs"></script>
+<style>
+:root { color-scheme:light; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; color:var(--text); background:var(--page); font-size:15px;  }
+* { box-sizing:border-box; } body { margin:0; } button,input,select,textarea { font:inherit; } button,select,summary { cursor:pointer; } button,summary,.file-label { color:inherit; border:1px solid transparent; background:transparent; border-radius:6px; padding:.45rem .65rem; } button:hover,summary:hover,.file-label:hover { background:var(--hover); } button:disabled { opacity:.35; cursor:default; } :focus-visible { outline:2px solid var(--focus); outline-offset:3px; } [hidden] { display:none !important; } a { color:var(--link); } kbd { font:11px/1.5 ui-monospace,monospace; color:var(--muted); white-space:nowrap; }
+html,body { height:100%; } body { height:100dvh; overflow:hidden; display:grid; grid-template-rows:minmax(0,1fr); } #notebook-app { min-height:0; display:grid; grid-template-rows:auto auto auto minmax(0,1fr); }
+/* Startup: a themed loading state until the chosen notebook and its prose are laid out. */
+#startup { position:fixed; inset:0; display:grid; align-content:center; justify-items:center; gap:1rem; padding:2rem; text-align:center; background:var(--page); color:var(--muted); }
+#startup-message { max-width:32rem; margin:0; line-height:1.6; }
+.startup-spinner { width:25px; height:25px; border:2px solid var(--line); border-top-color:var(--accent); border-radius:50%; animation:output-spin .85s linear infinite; }
+#startup-actions { display:flex; align-items:center; gap:1rem; }
+#startup-actions button { color:var(--accent); border:1px solid var(--line); }
+#notebook-app { visibility:hidden; }
+:root[data-startup="ready"] #notebook-app { visibility:visible; }
+:root[data-startup="ready"] #startup,:root[data-startup="error"] .startup-spinner { display:none; }
+/* A panel opening its first notebook shows the same loading state in its body. */
+.notebook-panel { position:relative; } .panel-loading { display:none; }
+.notebook-panel[data-loading=true] > .panel-scroll { visibility:hidden; }
+.notebook-panel[data-loading=true] > .panel-loading { position:absolute; inset:0 0 30px; z-index:16; display:grid; align-content:center; justify-items:center; gap:1rem; color:var(--muted); font-size:.9rem; background:var(--page); }
+.document-bar { position:relative; z-index:20; background:var(--bar); border-bottom:1px solid var(--line); display:flex; align-items:center; gap:.8rem; min-width:0; padding:.3rem 1.3rem; }
+.logo { flex:none; width:44px; height:34px; }
+.logo img { width:100%; height:100%; object-fit:contain; display:block; }
+.brand { text-decoration:none; font-size:1.05rem; font-weight:750; letter-spacing:-.04em; color:var(--brand); white-space:nowrap; }
+.header-menus { display:flex; align-items:center; gap:.1rem; min-width:0; }
+.header-menus[hidden] { display:none; }
+.roclet-toggle { width:auto; flex:none; border:0; background:transparent; padding:.15rem .3rem; border-radius:5px; }
+.roclet-toggle span { display:inline-block; font-size:.7em; transition:transform .15s; }
+.roclet-toggle[aria-expanded=true] span { transform:rotate(90deg); }
+.rocrograd-bar { display:flex; align-items:center; gap:.6rem; min-width:0; padding:.35rem 1.3rem; font-size:.82rem; background:var(--bar); border-bottom:1px solid var(--line); }
+/* Copy share link is the primary action, at the right end of the Roclet bar. */
+.document-bar .rocrograd-primary { margin-left:auto; }
+#rocrograd-status { margin-left:auto; font-size:.82rem; }
+#rocrograd-status:not(:empty) + .rocrograd-primary { margin-left:0; }
+.document-bar .rocrograd-primary { width:auto; flex:none; line-height:1.2; white-space:nowrap; border-radius:5px; font-size:.82rem; }
+.rocrograd-label { font-weight:650; color:var(--accent); }
+.rocrograd-examples { display:flex; align-items:center; gap:.3rem; min-width:0; flex-wrap:wrap; }
+.rocrograd-bar button { width:auto; flex:none; padding:.25rem .55rem; border:1px solid var(--line); border-radius:5px; background:transparent; color:inherit; font-size:.82rem; white-space:nowrap; line-height:1.2; }
+.rocrograd-examples button[aria-pressed=true] { border-color:var(--accent); color:var(--accent); font-weight:600; }
+.document-bar .rocrograd-primary { background:var(--accent); border:1px solid var(--accent); color:var(--page); font-weight:650; padding:.3rem .8rem; }
+.document-bar .rocrograd-primary:hover { filter:brightness(1.1); }
+#rocrograd-status { color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:14rem; }
+#rocrograd-status:empty { display:none; }
+/* Library source: buttons at the right of the bar open a large read-only view. */
+.rocrograd-sources { display:flex; align-items:center; gap:.3rem; margin-left:auto; }
+.rocrograd-sources span { color:var(--muted); }
+.rocrograd-bar .rocrograd-sources button { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; }
+#source-dialog { width:min(1000px,calc(100vw - 2rem)); max-width:1000px; height:85vh; padding:1.2rem; }
+#source-dialog[open] { display:flex; flex-direction:column; overflow:hidden; }
+.source-tabs { display:flex; gap:.2rem; margin-top:.8rem; border-bottom:1px solid var(--line); }
+.source-tabs [role=tab] { border-radius:6px 6px 0 0; border-bottom:2px solid transparent; font:.82rem ui-monospace,SFMono-Regular,Menlo,monospace; }
+.source-tabs [role=tab][aria-selected=true] { border-bottom-color:var(--accent); color:var(--accent); }
+#source-note { margin:.5rem 0; }
+#source-body { flex:1 1 auto; min-height:0; border:1px solid var(--line); border-radius:7px; background:var(--surface); overflow:hidden; }
+#source-body .cm-editor { height:100%; }
+#source-body .cm-editor .cm-scroller { max-height:none; }
+#source-body .cm-editor .cm-gutters { background:var(--surface); color:var(--muted); border-right:1px solid var(--line); }
+@media (max-width: 899px) { .rocrograd-sources { margin-left:0; } .rocrograd-sources span { display:none; } .rocrograd-bar { flex-wrap:wrap; padding:.3rem .6rem; } .rocrograd-label,#rocrograd-status { display:none; } .document-bar #rocrograd-status + .rocrograd-primary { margin-left:auto; } .rocrograd-bar,.rocrograd-examples { gap:.3rem; } .rocrograd-bar button { padding:.25rem .4rem; } }
+.header-menus > .popover > summary { padding:.2rem .5rem; font-size:.82rem; }
+.header-menus .menu-panel { left:0; right:auto; top:calc(100% + 5px); }
+.workbench { min-height:0; min-width:0; display:grid; grid-template-columns:minmax(0,1fr); }
+.workbench[data-layout=columns] { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.notebook-panel { container:panel / inline-size; display:flex; flex-direction:column; min-width:0; min-height:0; }
+.notebook-panel + .notebook-panel { border-left:1px solid var(--line); }
+.panel-scroll { flex:1 1 auto; min-height:0; overflow:auto; }
+.panel-title { position:sticky; top:0; z-index:15; display:flex; align-items:center; gap:.8rem; min-height:46px; padding:.3rem 1.3rem; background:var(--bar); border-top:2px solid transparent; border-bottom:1px solid var(--line); }
+.workbench[data-panels="2"] .notebook-panel[data-active=true] .panel-title { border-top-color:var(--accent); }
+.panel-title .title-input { flex:1 1 auto; min-width:0; max-width:540px; color:var(--text); font-size:1.05rem; padding:.2rem .45rem; background:transparent; border:1px solid transparent; border-radius:5px; text-overflow:ellipsis; } .panel-title .title-input:hover { border-color:var(--line); } .panel-title .title-input:focus { border-color:var(--focus); }
+.status-bar { flex:none; display:flex; justify-content:space-between; align-items:center; gap:.3rem 1rem; flex-wrap:wrap; min-height:30px; padding:.2rem 1.3rem; border-top:1px solid var(--line); background:var(--bar); color:var(--muted); font-size:.75rem; }
+.document-bar { grid-row:1; } .rocrograd-bar { grid-row:2; } .panel-tabs { grid-row:3; } .workbench { grid-row:4; }
+/* Below 900px two panels become tabs; the hidden panel keeps running. */
+.panel-tabs { display:flex; gap:.2rem; min-width:0; padding:.25rem .6rem 0; background:var(--bar); border-bottom:1px solid var(--line); }
+.panel-tabs [role=tab] { display:flex; align-items:center; gap:.45rem; flex:0 1 auto; min-width:0; max-width:50%; border-radius:6px 6px 0 0; border-bottom:2px solid transparent; padding:.35rem .7rem; font-size:.82rem; }
+.panel-tabs [role=tab][aria-selected=true] { border-bottom-color:var(--accent); color:var(--accent); }
+.tab-title { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.tab-dot { flex:none; width:8px; height:8px; border-radius:50%; background:var(--line); } .tab-dot[data-state=running] { background:var(--accent); } .tab-dot[data-state=attention] { background:var(--error); } .tab-dot[data-state=unsaved] { background:transparent; border:2px solid var(--error); }
+.workbench[data-layout=tabs] .notebook-panel:not([data-selected=true]) { display:none; } .workbench[data-layout=tabs] .notebook-panel + .notebook-panel { border-left:0; }
+.menu-panel p.menu-target { margin:.2rem .7rem .4rem; font-weight:600; color:var(--text); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.close-panel { color:var(--muted); font-size:1.1rem; line-height:1; } .notice-action { margin:.4rem .4rem 0 0; border-color:var(--line); background:var(--page); font-size:.85rem; padding:.3rem .6rem; }
+.side-choices { display:grid; gap:.2rem; } .side-choices h3 { font-size:.8rem; color:var(--muted); margin:.9rem 0 .2rem; font-weight:600; } .side-choices button { text-align:left; overflow-wrap:anywhere; }
+.status-bar > div { display:flex; align-items:center; gap:.3rem 1rem; flex-wrap:wrap; min-width:0; } .status-bar button { padding:.15rem .45rem; } .engine-status { font-variant-numeric:tabular-nums; white-space:nowrap; }
+.run-actions { margin-left:auto; display:flex; align-items:center; justify-content:flex-end; gap:.6rem; white-space:nowrap; } .run-button { color:var(--accent); }
+/* Run and Stop share one fixed slot, so the title bar never moves. */
+.run-slot { display:grid; width:6rem; } .run-slot > button { grid-area:1 / 1; width:100%; line-height:1.2; } .auto-label { font-size:.8rem; color:var(--muted); display:flex; align-items:center; gap:.35rem; } input[type=checkbox] { accent-color:var(--accent); } .stop { color:var(--error); border-color:var(--error); }
+.popover { position:relative; } summary { list-style:none; font-size:.87rem; white-space:nowrap; } summary::-webkit-details-marker { display:none; } .menu-panel { position:absolute; right:0; top:calc(100% + 8px); z-index:30; width:254px; display:flex; flex-direction:column; gap:2px; padding:8px; max-height:calc(100dvh - 90px); overflow-y:auto; overscroll-behavior:contain; background:var(--page); border:1px solid var(--line); border-radius:9px; box-shadow:0 8px 30px #3520431c; font-size:.85rem; } .menu-panel button,.menu-panel a,.menu-panel .file-label { display:flex; width:100%; text-align:left; justify-content:space-between; align-items:center; padding:.6rem .7rem; text-decoration:none; } .menu-panel label { display:block; padding:.6rem .7rem; color:var(--muted); } .menu-panel select { margin-top:.4rem; width:100%; max-width:100%; } select { background:var(--page); color:inherit; border:1px solid var(--line); border-radius:5px; padding:.4rem; } .menu-panel p { color:var(--muted); line-height:1.55; font-size:.78rem; margin:.6rem .7rem; } .menu-divider { border-top:1px solid var(--line); margin:.3rem; } .file-label { position:relative; cursor:pointer; } .file-label:focus-within { outline:2px solid var(--focus); } .file-label input { position:absolute; width:1px; height:1px; opacity:0; } button[aria-pressed=true] { color:var(--accent); background:var(--hover); }
+.menu-group { padding:.4rem .7rem; } .menu-label { display:block; margin-bottom:.5rem; color:var(--muted); font-size:.78rem; }
+.menu-choices { display:flex; gap:4px; } .menu-panel .menu-choices button { flex:1; justify-content:center; min-width:0; padding:.45rem .35rem; }
+.recent-row { display:flex; align-items:center; gap:.4rem; } .recent-row .recent-entry { flex:1; min-width:0; } .remove-recent { flex:none; width:36px; height:36px; padding:0; background:transparent; color:var(--muted); font-size:20px; opacity:.55; }
+.remove-recent:hover,.remove-recent:focus-visible { opacity:1; }
+@media(hover:hover) and (pointer:fine) { .recent-row .remove-recent { opacity:0; pointer-events:none; } .recent-row:hover .remove-recent,.recent-row:focus-within .remove-recent { opacity:.55; pointer-events:auto; } .recent-row .remove-recent:hover,.recent-row .remove-recent:focus-visible { opacity:1; } }
+#recent-list { display:flex; flex-direction:column; gap:4px; } .recent-entry { display:flex; align-items:center; justify-content:space-between; gap:1rem; width:100%; padding:.8rem; text-align:left; } .recent-entry > span { min-width:0; overflow-wrap:anywhere; } .recent-entry strong { display:block; font-size:.9rem; font-weight:600; } .recent-entry small { display:block; margin-top:.3rem; color:var(--muted); font-size:.75rem; } .recent-entry[aria-current="true"] { background:var(--surface); }
+.shell { max-width:980px; margin:0 auto; padding:1rem 4rem 3rem; } .error { color:var(--error); } .notice { background:var(--warning); border-radius:6px; padding:.8rem 1rem; margin:.5rem 0 1rem 42px; font-size:.9rem; } .document-diagnostics { margin-left:42px; }
+.cell { --cell-gap:10px; position:relative; display:grid; grid-template-columns:32px minmax(0,1fr) 30px; gap:var(--cell-gap); margin-right:calc(-30px - var(--cell-gap)); scroll-margin:58px 0 12px; outline:none; }
+.cell-body { position:relative; min-width:0; border:1px solid transparent; border-radius:7px; background:var(--surface); } .cell.markdown-cell .cell-body { background:transparent; } .cell:hover .cell-body { border-color:var(--line); } .cell.selected .cell-body { border-color:var(--focus); } .cell.command-selected .cell-body { border-color:var(--selection-border); box-shadow:inset 3px 0 var(--selection-border); background:var(--selected); } .cell:focus-visible .cell-body { outline:2px solid var(--selection-border); outline-offset:2px; }
+.gutter { align-self:start; font:11px ui-monospace,monospace; color:var(--muted); padding:.8rem .15rem; text-align:center; margin-top:.35rem; } .gutter[aria-pressed=true] { background:transparent; color:var(--accent); } .cell-tools { position:relative; align-self:start; margin-top:4px; display:flex; flex-direction:column; gap:1px; z-index:5; opacity:0; pointer-events:none; } .cell:hover .cell-tools,.cell:focus-within .cell-tools,.cell.current .cell-tools,.cell:has(details[open]) .cell-tools { opacity:1; pointer-events:auto; } .cell-tools>button,.cell-tools summary { padding:.35rem; width:30px; text-align:center; color:var(--muted); font-size:15px; } .cell-tools .menu-panel { right:36px; top:0; } .cell:has(details[open]) { z-index:8; } .cell-label { display:block; color:var(--muted); padding:.5rem .7rem; font:11px ui-monospace,monospace; overflow-wrap:anywhere; } .danger { color:var(--error); }
+textarea { resize:vertical; border:0; display:block; width:100%; padding:1rem 1.2rem; min-height:54px; color:var(--text); background:transparent; border-radius:7px; font:14px/1.7 ui-monospace,SFMono-Regular,Menlo,monospace; tab-size:4; } textarea:focus { outline:0; } .cell.editing .cell-body { border-color:var(--focus); } .cell.editing .cell-tools { opacity:1; pointer-events:auto; } .raw { border:1px solid var(--line); border-radius:7px; } .raw .cm-scroller { min-height:65vh; max-height:75vh; } .raw:focus-within { outline:2px solid var(--focus); } .source-heading { display:flex; justify-content:space-between; align-items:center; font-size:.85rem; color:var(--muted); }
+.cell-preview { padding:.4rem 1.2rem; min-height:50px; } .cell-preview:empty::before { content:'Click to write Markdown'; color:var(--muted); font-size:.9rem; } .cell-preview h1:first-child { margin-top:.55rem; } .markdown-fallback { white-space:pre-wrap; color:var(--muted); } .cell-result:empty { display:none; } .result-block { position:relative; border-top:1px solid var(--line); padding:.65rem 1.2rem; background:var(--output); border-radius:0 0 7px 7px; } .result-heading { font:10px ui-monospace,monospace; color:var(--muted); text-transform:uppercase; letter-spacing:.04em; margin-bottom:.3rem; } .result-block.value .result-heading { position:absolute; right:1rem; top:.85rem; margin:0; opacity:0; pointer-events:none; background:var(--page); padding-left:.4rem; } .cell:hover .value .result-heading,.cell:focus-within .value .result-heading { opacity:1; } pre { margin:0; font:13px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace; white-space:pre-wrap; overflow-wrap:anywhere; } .debug { background:var(--debug); } .debug .result-heading { color:var(--number); } .diagnostic { background:var(--error-bg); color:var(--error); border-color:var(--error); } .unverified { background:var(--surface); color:var(--muted); } .cell-meta { font-size:.75rem; color:var(--muted); padding:.4rem 1.2rem; } .cell-meta:empty { display:none; } .cell-gutter { display:flex; align-items:center; align-self:start; margin-top:.65rem; } .cell-gutter .gutter { flex:1; align-self:center; display:grid; place-items:center; height:22px; line-height:18px; margin:0; padding:0; min-width:0; } .cell-disclosure { color:var(--muted); font-size:13px; line-height:18px; flex:0 0 14px; width:14px; height:22px; padding:0; } .expand-cell { width:100%; text-align:left; padding:1rem; color:var(--muted); font-size:.85rem; }
+.insertion { margin-left:42px; height:32px; display:flex; align-items:center; justify-content:center; gap:.35rem; position:relative; } .insertion::before { content:''; height:1px; background:var(--line); position:absolute; left:0; right:0; top:50%; opacity:0; } .insertion button { position:relative; background:var(--page); font-size:.73rem; color:var(--muted); padding:.16rem .5rem; opacity:0; } .insertion:hover button,.insertion:focus-within button,.insertion:hover::before,.insertion:focus-within::before { opacity:1; } .insertion:last-child { margin-top:.3rem; height:42px; } .insertion:last-child button { opacity:1; } .insertion button:hover { background:var(--hover); }
+.markdown { color:var(--text); line-height:1.7; overflow-wrap:anywhere; } .markdown h1,.markdown h2,.markdown h3 { font-weight:650; letter-spacing:-.03em; line-height:1.25; } .markdown h1 { font-size:1.85rem; } .markdown h2 { font-size:1.45rem; } .markdown blockquote { margin:1rem 0; border-left:3px solid var(--line); padding-left:1rem; } .markdown pre { background:var(--surface); padding:1rem; border-radius:5px; } .markdown code { font-family:ui-monospace,monospace; background:var(--code-bg); } .markdown table { border-collapse:collapse; font-size:.9rem; max-width:100%; display:block; overflow:auto; } .markdown td,.markdown th { border:1px solid var(--line); padding:.4rem .65rem; }
+.quiet { color:var(--muted); font-size:.75rem; } .selection-status { min-height:1rem; } dialog { color:inherit; border:1px solid var(--line); border-radius:12px; padding:1.6rem; max-width:650px; width:calc(100% - 32px); max-height:85vh; overflow:auto; box-shadow:0 16px 70px #35204320; } dialog::backdrop { background:#30203a30; } .dialog-title { display:flex; justify-content:space-between; align-items:center; gap:1rem; } .dialog-title h2 { font-size:1.3rem; font-weight:600; margin:0; letter-spacing:-.025em; } dialog p { font-size:.86rem; line-height:1.6; color:var(--muted); } .shortcuts { display:grid; grid-template-columns:145px 1fr; font-size:.85rem; line-height:1.5; } .shortcuts dt,.shortcuts dd { padding:.45rem 0; border-bottom:1px solid var(--line); margin:0; } .shortcuts dt { font:12px/1.8 ui-monospace,monospace; } #generated { padding-top:1.2rem; } .sr-only { position:absolute; width:1px; height:1px; padding:0; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; }
+.result-block[data-stale="true"] pre { color:var(--muted); }
+.result-block.value > pre { display:inline-block; vertical-align:top; max-width:calc(100% - 1.4rem); }
+.output-spinner { display:inline-block; width:11px; height:11px; margin:.3rem 0 0 .5rem; vertical-align:top; border:1.5px solid var(--line); border-top-color:var(--muted); border-radius:50%; visibility:hidden; }
+.value[data-stale="true"] .output-spinner { visibility:visible; }
+.value[data-updating="true"] .output-spinner { animation:output-spin .85s linear infinite; }
+@keyframes output-spin { to { transform:rotate(360deg); } }
+dialog select { max-width:100%; } #find-results { grid-template-columns:minmax(0,1fr); } #find-results button { text-align:left; overflow-wrap:anywhere; min-width:0; }
+@media(hover:none) { .cell-tools { opacity:1; pointer-events:auto; } .insertion button { opacity:1; } }
+@media(max-width:680px) { .document-bar { padding:.3rem .6rem; gap:.4rem; } .logo { width:36px; height:28px; } .brand { font-size:.85rem; } .header-menus .popover { position:static; } .header-menus .menu-panel { left:.6rem; right:auto; top:calc(100% + 5px); width:min(300px,calc(100vw - 24px)); } .shortcuts { grid-template-columns:120px 1fr; } }
+/* Panel content follows the panel's own width, so a narrow column gets the compact cell layout. */
+@container panel (max-width:680px) { .panel-title { padding:.3rem .6rem; gap:.3rem; } .panel-title .title-input { font-size:.9rem; padding-inline:.25rem; } .run-actions { gap:.15rem; font-size:.8rem; } .run-actions button { padding:.35rem; } .auto-label { font-size:.7rem; gap:.15rem; }
+.shell { padding:1rem 2.8rem 2rem .4rem; } .cell { --cell-gap:6px; grid-template-columns:32px minmax(0,1fr) 30px; } .insertion,.document-diagnostics,.notice { margin-left:38px; } textarea { padding:.85rem .8rem; font-size:13px; } .cell-preview,.result-block { padding:.6rem .8rem; } .status-bar { padding:.2rem .6rem; font-size:.7rem; gap:.2rem .6rem; } .status-bar > div { gap:.2rem .6rem; } }
+@media(prefers-reduced-motion:reduce) { * { scroll-behavior:auto !important; } .output-spinner,.startup-spinner { animation:none !important; } }
+
+.roc-type-tooltip { padding:6px 10px; font:13px/1.5 ui-monospace,monospace; white-space:pre-wrap; max-width:420px; }
+.roc-completions { position:fixed; z-index:100; max-width:min(460px,90vw); max-height:240px; overflow:auto; border:1px solid var(--line); border-radius:7px; background:var(--page); box-shadow:0 4px 20px #30203a22; padding:4px; font:13px/1.5 ui-monospace,monospace; }
+.roc-completions [role=option] { display:flex; gap:18px; justify-content:space-between; padding:4px 8px; cursor:pointer; }
+.roc-completions [aria-selected=true] { background:var(--hover); border-radius:4px; }
+.roc-completions small { color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+
+
+.rich-output { min-width:0; font-size:.9rem; } .rich-output details { margin-top:.6rem; } .rich-output summary,.display-note { color:var(--muted); font-size:.75rem; } .rich-output pre { max-width:100%; }
+.display-table-scroll { overflow:auto; max-width:100%; max-height:440px; } .display-table-scroll table { border-collapse:collapse; width:100%; font-variant-numeric:tabular-nums; } .display-table-scroll caption { text-align:left; padding:.4rem 0; color:var(--muted); } .display-table-scroll td,.display-table-scroll th { text-align:left; padding:.45rem .65rem; border-bottom:1px solid var(--line); white-space:pre-wrap; min-width:5rem; max-width:30rem; overflow-wrap:anywhere; } .display-table-scroll th { position:sticky; top:0; background:var(--surface); } .display-pagination { display:flex; gap:1rem; align-items:center; margin-top:.5rem; font-size:.8rem; } .display-image { max-width:100%; max-height:480px; object-fit:contain; } .result-block[data-stale="true"] .rich-output { opacity:.55; }
+
+:root { --page:#fff; --text:#352e40; --muted:#797080; --accent:#7546b8; --brand:#7546b8; --line:#e9e5ee; --hover:#f2edf8; --focus:#9165c6; --link:#7546b8; --bar:#fffffffa; --surface:#f9f7fb; --selected:#f1ebf8; --selection-border:#9165c6; --output:#ffffffad; --warning:#fff7e6; --debug:#fcfaf3; --error-bg:#fff3ef; --error:#a34132; --code-bg:#f0ecf5; --keyword:#8750a0; --string:#32784e; --number:#a45f28; --syntax-type:#326f9b; --operator:#755d91; --comment:#7d8981; --selection:#e6dcef; --selection-active:#dac5ef; }
+:root[data-theme="dark"] { color-scheme:dark; --page:#1b1720; --text:#e8e0ef; --muted:#b4a7bf; --accent:#c5a0f5; --brand:#c5a0f5; --line:#44384f; --hover:#34283f; --focus:#c5a0f5; --link:#c5a0f5; --bar:#1b1720fa; --surface:#251f2d; --selected:#362941; --selection-border:#b28cde; --output:#201a27cd; --warning:#393021; --debug:#302c20; --error-bg:#3a2523; --error:#ffb2a4; --code-bg:#302637; --keyword:#d5a5ed; --string:#9ad8a6; --number:#e9bc89; --syntax-type:#9cccec; --operator:#c8b1e6; --comment:#a3b2a7; --selection:#49365c; --selection-active:#604579; }
+dialog { background:var(--page); }
+.cm-editor .cm-panels,.cm-editor .cm-tooltip { background:var(--surface); color:var(--text); border-color:var(--line); }
+.cm-editor .cm-searchMatch { background:#c99e4938; outline:1px solid var(--number); }
+.cm-editor .cm-searchMatch-selected { background:#c99e4966; }
+.cm-editor .cm-selectionMatch { background:var(--selection); }
+.app-header { margin:0 0 1.2rem 42px; border:1px solid var(--line); border-radius:7px; background:var(--surface); min-width:0; }
+.app-header > summary { position:relative; display:flex; align-items:center; flex-wrap:wrap; gap:.6rem; padding:.75rem 1rem; font-size:.84rem; }
+.app-header > summary::before { content:'▸'; position:absolute; left:-43px; top:50%; transform:translateY(-50%); width:14px; text-align:center; font-size:13px; line-height:22px; color:var(--muted); } .app-header[open] > summary::before { content:'▾'; }
+.app-header > summary span { color:var(--muted); font-size:.75rem; } .app-header-editor { border-top:1px solid var(--line); min-width:0; }
+@container panel (max-width:680px) { .app-header { margin-left:38px; } .app-header > summary::before { left:-39px; } .app-header > summary { padding:.65rem .8rem; } }
+[data-part="find-bar"] { position:sticky; top:var(--panel-title-height, 46px); z-index:10; padding:12px; border:1px solid var(--line); border-radius:10px; background:var(--surface,Canvas); margin-bottom:16px; }
+.find-row {display:flex;align-items:center;gap:8px;flex-wrap:wrap}.find-row + .find-row{margin-top:8px}.find-row > input{flex:1;min-width:160px}.find-row label{display:flex;align-items:center;gap:4px;white-space:nowrap;font-size:12px}[data-part="find-results"]{font-size:12px}[data-part="find-bar"][hidden]{display:none}
+.app-header { margin:0 0 1.2rem 42px; border:1px solid var(--line); border-radius:7px; background:var(--surface); min-width:0; }
+.app-header > summary { position:relative; display:flex; align-items:center; flex-wrap:wrap; gap:.6rem; padding:.75rem 1rem; font-size:.84rem; }
+.app-header > summary::before { content:'▸'; position:absolute; left:-43px; top:50%; transform:translateY(-50%); width:14px; text-align:center; font-size:13px; line-height:22px; color:var(--muted); } .app-header[open] > summary::before { content:'▾'; }
+.app-header > summary span { color:var(--muted); font-size:.75rem; } .app-header-editor { border-top:1px solid var(--line); min-width:0; }
+@media(max-width:680px) { .app-header { margin-left:38px; } .app-header > summary::before { left:-39px; } .app-header > summary { padding:.65rem .8rem; } }
+
+#attachments-dialog { width:min(960px,calc(100vw - 2rem)); max-width:960px; }
+.attachment-intro,.attachment-footnote { color:var(--muted); line-height:1.6; }
+#attachment-drop { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:.4rem; padding:1.3rem; border:1px dashed var(--selection-border); border-radius:10px; background:var(--surface); }
+#attachment-drop[data-dragging=true] { background:var(--selected); outline:2px solid var(--focus); }
+#attachment-drop small { flex-basis:100%; text-align:center; margin-top:.3rem; color:var(--muted); }
+.attachment-primary { color:var(--accent); border-color:var(--line); background:var(--page); }
+.attachment-layout { display:grid; grid-template-columns:minmax(150px,1fr) minmax(0,2.4fr); gap:1.5rem; }
+#attachment-list { display:flex; flex-direction:column; gap:.3rem; min-width:0; max-height:440px; overflow:auto; }
+.attachment-entry { display:flex; flex-direction:column; align-items:flex-start; text-align:left; gap:.25rem; padding:.75rem; border:1px solid transparent; }
+.attachment-entry strong { font-size:.85rem; font-weight:550; overflow-wrap:anywhere; }
+.attachment-entry small,.attachment-muted { color:var(--muted); font-size:.8rem; line-height:1.5; }
+.attachment-entry[aria-pressed=true] { background:var(--selected); border-color:var(--selection-border); }
+.attachment-path-row { display:flex; align-items:center; gap:.4rem; margin:.4rem 0; }
+.attachment-path-row input,.attachment-path-row textarea { flex:1; min-width:0; width:100%; border:1px solid var(--line); background:var(--surface); color:var(--text); border-radius:6px; padding:.55rem; }
+.attachment-path-row button { flex:none; border-color:var(--line); font-size:.8rem; }
+.attachment-path-row textarea { font:12px/1.6 ui-monospace,monospace; resize:vertical; }
+.attachment-actions { display:flex; flex-wrap:wrap; gap:.3rem; margin:.75rem 0 1.3rem; }
+.attachment-actions button { border-color:var(--line); font-size:.8rem; }
+#attachment-remove { color:var(--error); }
+.attachment-code { padding:.9rem; border:1px solid var(--line); border-radius:8px; }
+.attachment-code label { font-size:.8rem; }.attachment-code select { max-width:100%; font-size:.8rem; }
+#attachment-preview-label { font-size:.8rem; font-weight:550; margin:1.2rem 0 .5rem; }
+#attachment-preview { max-height:200px; overflow:auto; background:var(--surface); border:1px solid var(--line); border-radius:6px; padding:.75rem; font:12px/1.6 ui-monospace,monospace; white-space:pre; }
+.attachment-status-row { display:flex; align-items:center; gap:.6rem; }
+#attachment-undo { color:var(--accent); border-color:var(--line); font-size:.8rem; }
+#attachment-status { min-height:1.5em; color:var(--accent); font-size:.85rem; overflow-wrap:anywhere; }
+#attachment-status[data-error=true] { color:var(--error); }
+.attachment-footnote { font-size:.8rem; border-top:1px solid var(--line); padding-top:1rem; margin-bottom:0; }
+@media(max-width:680px) { .attachment-layout { grid-template-columns:minmax(0,1fr); gap:1rem; } #attachment-list { max-height:140px; } .attachment-path-row { flex-wrap:wrap; } .attachment-path-row input,.attachment-path-row textarea { flex-basis:65%; } .attachment-code .attachment-path-row { display:block; } #attachment-import { min-height:5em; } #attachment-copy { margin-top:.4rem; } }
+#snippet-dialog { width:min(840px,calc(100vw - 2rem)); max-width:840px; }
+#snippet-dialog[open] { display:flex; flex-direction:column; overflow:hidden; }
+#snippet-dialog h2 { margin:0; font-size:1.3rem; } #snippet-dialog > p { flex-shrink:0; }
+.snippet-filters { display:flex; gap:.6rem; margin:1rem 0; }
+.snippet-filters input { flex:1; min-width:0; } .snippet-filters input,.snippet-filters select { padding:.6rem; border:1px solid var(--line); border-radius:6px; background:var(--surface); color:var(--text); font:inherit; }
+.snippet-layout { display:grid; grid-template-columns:180px minmax(0,1fr); gap:1.2rem; min-height:0; overflow:auto; }
+.snippet-list { max-height:440px; overflow:auto; display:flex; flex-direction:column; gap:.25rem; }
+.snippet-list button { display:flex; flex-direction:column; gap:.2rem; text-align:left; padding:.65rem; border:1px solid transparent; }
+.snippet-list button[aria-pressed=true] { background:var(--selected); border-color:var(--selection-border); }
+.snippet-list strong { font-size:.85rem; font-weight:550; } .snippet-list small { color:var(--muted); font-size:.75rem; }
+.snippet-detail { min-width:0; } .snippet-detail h3 { margin-top:0; } .snippet-detail p { line-height:1.5; }
+.snippet-preview { background:var(--surface); border:1px solid var(--line); border-radius:8px; padding:.75rem; min-height:100px; }
+.snippet-preview .rich-output { margin:0; } .snippet-preview .display-html { height:130px!important; } .snippet-preview .display-plotly { height:220px!important; }
+.snippet-detail pre { font:12px/1.6 ui-monospace,monospace; white-space:pre-wrap; overflow-wrap:anywhere; max-height:220px; overflow:auto; }
+.snippet-detail details { margin-top:1rem; } .snippet-detail summary { cursor:pointer; }
+.snippet-muted { color:var(--muted); font-size:.8rem; } .snippet-actions { display:flex; gap:.6rem; justify-content:flex-end; margin-top:1rem; flex-shrink:0; }
+[data-snippet=status] { color:var(--error); font-size:.85rem; } [data-snippet=insert] { background:var(--accent); color:white; }
+@media(max-width:600px) { .snippet-layout { grid-template-columns:minmax(0,1fr); } .snippet-list { max-height:155px; } .snippet-filters { flex-wrap:wrap; } .snippet-filters input { flex-basis:100%; } }
+</style>
 </head>
 <body>
-<div class="page">
-<header><a class="wordmark" href="./" aria-label="Roclet home">Roclet</a><a class="repo" href="https://github.com/ageron/roclet">GitHub <span aria-hidden="true">↗</span></a></header>
-<main>
-<section class="hero" aria-labelledby="welcome">
-  <div class="intro"><h1 id="welcome">Reactive notebooks<br>in Roc</h1><p class="description">Write Roc code alongside notes, equations, and images. When you change a value, all dependent results update automatically.</p><p class="description">Notebooks can also be run as regular Roc apps or exported as Markdown documents.</p><div class="home-actions"><a class="primary" href="web/edit.html?new=1"><span aria-hidden="true">＋</span> New notebook</a><button class="secondary" id="open-notebook" type="button">Open notebook…</button><input id="open-notebook-file" type="file" accept=".roc,.md,.roclet.zip,.zip" hidden></div><p id="open-status" class="quiet" role="status" hidden></p><p class="quiet">Runs in your browser, with no installation or account required.</p></div>
-  <img class="hero-logo" src="web/assets/roclet-logo-large.png" width="640" height="640" alt="Roclet’s purple and turquoise origami hummingbird" fetchpriority="high">
-</section>
-<div class="workspace">
-<section aria-labelledby="recent-heading"><div class="section-heading"><h2 id="recent-heading"><svg class="section-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 5a2 2 0 0 1 2-2h13v18H6a2 2 0 0 1-2-2V5Zm0 12h15M8 7h7M8 11h5"/></svg>Recent notebooks</h2><span class="local-note">In this browser</span></div><p id="recent-status" class="empty" role="status">Loading recent notebooks…</p><ul id="recents" class="recent-list"></ul><button id="show-all" class="text-button" hidden>Show all notebooks</button></section>
-<section aria-labelledby="demos-heading"><div class="section-heading"><h2 id="demos-heading"><svg class="section-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="m10 8 6 4-6 4V8Z"/></svg>Demos</h2></div><ul class="demo-list">
-<li><a href="web/edit.html?example=rocrograd"><span class="demo-number" aria-hidden="true">00</span><span><strong>rocrograd: scalar autograd</strong><span class="detail">Write a network in andy, backprop, and see the graph with every gradient.</span></span><span class="arrow" aria-hidden="true">↗</span></a></li>
-<li><a href="web/edit.html?example=reactivity"><span class="demo-number" aria-hidden="true">01</span><span><strong>Simple reactive notebook</strong><span class="detail">Change a value and see dependent cells recompute.</span></span><span class="arrow" aria-hidden="true">↗</span></a></li>
-<li><a href="web/edit.html?example=coding-puzzle"><span class="demo-number" aria-hidden="true">02</span><span><strong>Coding puzzle: longest streak</strong><span class="detail">Complete a function using the examples, checks, and hints.</span></span><span class="arrow" aria-hidden="true">↗</span></a></li>
-<li><a href="web/edit.html?example=rich-outputs"><span class="demo-number" aria-hidden="true">03</span><span><strong>Rich Outputs and Widgets</strong><span class="detail">Create Markdown, tables, images, and widgets that communicate with Roc.</span></span><span class="arrow" aria-hidden="true">↗</span></a></li>
-<li><a href="web/edit.html?example=plume-charts"><span class="demo-number" aria-hidden="true">04</span><span><strong>Interactive charts with Plume</strong><span class="detail">Plot a sine wave and change its frequency with a slider.</span></span><span class="arrow" aria-hidden="true">↗</span></a></li>
-<li><a href="web/edit.html?example=csv-attachments"><span class="demo-number" aria-hidden="true">05</span><span><strong>A café sales report from CSV</strong><span class="detail">Inspect an attachment, decode it with roc-parser, and replace the data.</span></span><span class="arrow" aria-hidden="true">↗</span></a></li>
-<li><a href="web/edit.html?example=meeting-windows"><span class="demo-number" aria-hidden="true">06</span><span><strong>Meeting scheduler with roc-time</strong><span class="detail">Find a shared meeting time using a Roc date and time package.</span></span><span class="arrow" aria-hidden="true">↗</span></a></li>
-<li><a href="web/edit.html?example=gist-garden"><span class="demo-number" aria-hidden="true">07</span><span><strong>A garden plan from a GitHub Gist</strong><span class="detail">A small notebook using a relative Roc package, supporting modules, and planting notes. Requires internet.</span></span><span class="arrow" aria-hidden="true">↗</span></a></li>
-</ul></section>
+<section id="startup" role="status" aria-live="polite"><span class="startup-spinner" aria-hidden="true"></span><p id="startup-message">Opening notebook…</p><div id="startup-actions" hidden><button id="startup-reload">Reload</button><a href="../home.html">Roclet home</a></div><noscript><p>Enable JavaScript to open a notebook.</p></noscript></section>
+<div id="notebook-app" inert>
+<header class="document-bar">
+  <a class="logo" href="../home.html" aria-label="Roclet home"><img src="./assets/roclet-logo.png" width="127" height="128" alt=""></a>
+  <button class="brand roclet-toggle" id="roclet-toggle" type="button" aria-expanded="false" aria-controls="roclet-menus" title="Show Roclet's menus">Roclet <span aria-hidden="true">▸</span></button>
+  <nav class="header-menus" id="roclet-menus" aria-label="Notebook menus" hidden>
+  <details class="popover" id="document-menu"><summary aria-label="File menu">File</summary><div class="menu-panel"><p class="menu-target" hidden></p>
+    <button id="new">New notebook</button>
+    <button id="open-local" hidden>Open file…</button>
+    <label class="file-label">Import a copy…<input id="open" type="file" accept=".roc,.md,.roclet.zip,.zip,text/plain,text/markdown,application/zip" aria-label="Open Roclet notebook"></label>
+    <button id="recent">Open recent…</button>
+    <button id="open-gist">Open GitHub Gist…</button>
+    <button id="rich-example">Rich Outputs and Widgets example</button>
+    <div class="menu-divider" role="separator"></div>
+    <button id="save">Save <kbd>⌘ / Ctrl S</kbd></button>
+    <button id="save-as" hidden>Save as… <kbd>⇧ ⌘ / Ctrl S</kbd></button>
+    <button id="recovery-copy" hidden>Save a recovery copy</button>
+    <button id="download">Download a copy</button>
+    <button id="share">Export & share…</button>
+    <div class="menu-group"><span class="menu-label" id="format-label">File format</span><div id="format" class="menu-choices" role="group" aria-labelledby="format-label"><button data-format="roc" aria-pressed="true">Roc</button><button data-format="markdown" aria-pressed="false">Markdown</button></div></div>
+    <div class="menu-divider" role="separator"></div>
+    <button id="attachments">Attachments…</button>
+    <button id="project-files">Project files…</button>
+    <button id="offline">Offline & storage…</button>
+    <p>Drafts are saved in this browser. Save writes to your chosen file; downloads are separate copies.</p>
+  </div></details>
+  <details class="popover" id="edit-menu"><summary aria-label="Edit menu">Edit</summary><div class="menu-panel"><p class="menu-target" hidden></p>
+    <button id="undo" disabled>Undo <kbd>⌘ / Ctrl Z</kbd></button><button id="redo" disabled>Redo <kbd>⇧ ⌘ / Ctrl Z</kbd></button>
+    <div class="menu-divider"></div><button id="find">Find &amp; replace <kbd>⌘ / Ctrl F</kbd></button>
+  </div></details>
+  <details class="popover" id="insert-menu"><summary aria-label="Insert menu">Insert</summary><div class="menu-panel"><p class="menu-target" hidden></p>
+    <button id="insert-code">Code cell</button><button id="insert-markdown">Markdown cell</button>
+    <div class="menu-divider" role="separator"></div>
+    <button data-insert-category="widgets">Widget…</button><button data-insert-category="charts">Chart…</button>
+    <button data-insert-category="outputs">Rich output…</button><button data-insert-category="code">Code snippet…</button>
+  </div></details>
+  <details class="popover" id="view-menu"><summary aria-label="View menu">View</summary><div class="menu-panel"><p class="menu-target" hidden></p>
+    <button id="notebook-view" aria-pressed="true">Notebook view</button><button id="source-view" aria-pressed="false">Source view</button>
+    <button id="preview">View runnable Roc</button>
+    <div class="menu-divider"></div><button id="open-side">Open side by side…</button><button id="close-side" hidden>Close side panel</button>
+    <button id="engine-details" aria-pressed="false">Show engine details</button>
+    <div class="menu-divider"></div><div class="menu-group"><span class="menu-label" id="theme-label">Theme</span><div id="theme" class="menu-choices" role="group" aria-labelledby="theme-label"><button data-theme="system" aria-pressed="true">System</button><button data-theme="light" aria-pressed="false">Light</button><button data-theme="dark" aria-pressed="false">Dark</button></div></div>
+  </div></details>
+  <details class="popover" id="help-menu"><summary aria-label="Help menu">Help</summary><div class="menu-panel"><p class="menu-target" hidden></p>
+    <button id="shortcuts">Keyboard shortcuts <kbd>?</kbd></button>
+    <a href="./formats.html">Format playground ↗</a>
+  </div></details>
+  </nav>
+  <span id="rocrograd-status" role="status" aria-live="polite"></span>
+  <button id="rocrograd-share" class="rocrograd-primary" type="button" title="Copy a link that carries this notebook in its URL fragment">Copy share link</button>
+</header>
+<div class="rocrograd-bar" role="toolbar" aria-label="rocrograd examples">
+  <span class="rocrograd-label">rocrograd</span>
+  <div id="rocrograd-examples" class="rocrograd-examples" role="group" aria-label="rocrograd examples"></div>
+  <div id="rocrograd-sources" class="rocrograd-sources" role="group" aria-label="rocrograd source"><span aria-hidden="true">Source</span></div>
 </div>
-<section class="uses" aria-labelledby="uses-heading">
-<h2 id="uses-heading"><svg class="section-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 18h6M10 21h4M8 14a6 6 0 1 1 8 0c-1 1-1 2-1 2H9s0-1-1-2Z"/></svg>What can you use it for?</h2>
-<dl class="use-list">
-<div><dt><svg class="section-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 5c-3-2-6-2-9-1v15c3-1 6-1 9 1 3-2 6-2 9-1V4c-3-1-6-1-9 1Zm0 0v15"/></svg>Learning Roc</dt><dd>Try expressions, inspect results, and keep notes next to the code.</dd></div>
-<div><dt><svg class="section-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m5 3 14 9-7 1-3 7-4-17Zm9 12 4 5"/></svg>Learning interactively</dt><dd>Explain a concept with text, equations, and code that readers can change.</dd></div>
-<div><dt><svg class="section-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 3v17h17M8 15v-4M13 15V7M18 15v-6"/></svg>Data exploration</dt><dd>Transform data and compare results as you refine your calculations.</dd></div>
-<div><dt><svg class="section-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m12 2 9 5v10l-9 5-9-5V7l9-5Zm-9 5 9 5 9-5M12 12v10M7.5 4.5l9 5"/></svg>Exploring Roc packages</dt><dd>Import a package and try its functions in a notebook, with examples you can save and share.</dd></div>
-<div><dt><svg class="section-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 3h10l4 4v14H5V3Zm10 0v5h4M8 11h7m-5 3-2 2 2 2m4-4 2 2-2 2"/></svg>Literate programming</dt><dd>Keep explanations beside production code and save the notebook as a runnable Roc script.</dd></div>
-</dl>
-</section>
-<section class="platforms" aria-labelledby="platforms-heading"><h2 id="platforms-heading"><svg class="section-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="8" y="3" width="8" height="6" rx="1"/><rect x="2" y="16" width="8" height="5" rx="1"/><rect x="14" y="16" width="8" height="5" rx="1"/><path d="M12 9v4M6 16v-3h12v3"/></svg>Planned platforms</h2><p>We plan to add Roclet platforms for specific uses, such as turtle graphics for teaching programming and tools for creating and testing web services. Each platform would provide the capabilities and interface that suit the task.</p></section>
-<section class="platforms" aria-labelledby="install-heading"><h2 id="install-heading">Prefer running your own server?</h2><p>Most people can use Roclet right here. For a local copy, download the optional server for macOS, Windows, or Linux.</p><a href="web/install.html">Install the Roclet server <span aria-hidden="true">→</span></a></section>
-</main>
-<footer><span>Built with <a href="https://www.roc-lang.org/">Roc</a>.</span><a href="https://github.com/ageron/roclet/issues">Report an issue <span aria-hidden="true">↗</span></a></footer>
+<div class="panel-tabs" id="panel-tabs" role="tablist" aria-label="Open notebooks" hidden></div>
+<main class="workbench" id="workbench" data-panels="1" data-layout="single"></main>
 </div>
+<dialog id="source-dialog" aria-labelledby="source-title"><div class="dialog-title"><h2 id="source-title">rocrograd source</h2><button data-close aria-label="Close source">×</button></div>
+  <div id="source-tabs" class="source-tabs" role="tablist" aria-label="Source files"></div>
+  <p id="source-note" role="status"></p>
+  <div id="source-body" role="tabpanel"></div>
+</dialog>
+<dialog id="snippet-dialog" aria-labelledby="snippet-dialog-title">
+  <h2 id="snippet-dialog-title">Insert</h2><p class="snippet-muted" data-snippet="target"></p>
+  <div class="snippet-filters"><input data-snippet="search" type="search" aria-label="Search snippets" placeholder="Search widgets, charts, snippets…"><select data-snippet="category" aria-label="Snippet category"></select></div>
+  <div class="snippet-layout"><div><div class="snippet-list" data-snippet="list" role="group" aria-label="Snippets"></div><p data-snippet="empty" hidden>No matches. Try another search or category.</p></div>
+    <section class="snippet-detail" data-snippet="detail" aria-label="Snippet preview"><h3 data-snippet="title"></h3><p data-snippet="description"></p><div class="snippet-preview" data-snippet="preview"></div>
+      <details><summary>Roc code</summary><pre data-snippet="code"></pre></details><p class="snippet-muted" data-snippet="dependencies"></p>
+    </section>
+  </div><p data-snippet="status" role="status"></p>
+  <div class="snippet-actions"><button data-close>Cancel</button><button data-snippet="insert">Insert</button></div>
+</dialog>
+<template id="notebook-panel-template"><section class="notebook-panel" data-panel="left" aria-label="Notebook" data-loading="true" inert><div class="panel-loading" data-part="panel-loading" role="status"><span class="startup-spinner" aria-hidden="true"></span><span>Opening notebook…</span></div><div class="panel-scroll" data-part="panel-scroll">
+  <div class="panel-title" data-part="title-bar">
+  <label class="sr-only" data-part="title-label" data-for="title">Document title</label><input data-part="title" class="title-input" maxlength="120">
+  <div class="run-actions"><label class="auto-label" title="Recompute after editing"><input data-part="auto" type="checkbox" checked>Auto-run</label><div class="run-slot"><button data-part="run" class="run-button" title="Run all cells">▷ Run all</button><button data-part="stop" class="stop" title="Stop execution" hidden>Stop</button></div><button data-part="close-panel" class="close-panel" title="Close this notebook panel" aria-label="Close this notebook panel" hidden>×</button></div>
+  </div>
+  <div class="shell">
+<section data-part="find-bar" aria-label="Find and replace" hidden>
+<div class="find-row"><input data-part="find-query" type="search" aria-label="Search notebook" placeholder="Find in notebook…"><label><input data-part="find-case" type="checkbox"> Match case</label><label><input data-part="find-regex" type="checkbox"> Regular expression</label><button data-part="find-prev" aria-label="Previous match">↑</button><button data-part="find-next" aria-label="Next match">↓</button><button data-part="find-close" aria-label="Close search">×</button></div>
+<div class="find-row"><input data-part="replace-query" aria-label="Replacement text" placeholder="Replace with…"><button data-part="replace-next">Replace next</button><button data-part="replace-all">Replace all</button><span data-part="find-results" role="status" aria-live="polite"></span></div>
+</section>
+  <div data-part="notice" class="notice" role="alert" hidden></div><div data-part="document-diagnostics" class="document-diagnostics" aria-live="polite"></div>
+  <details data-part="app-header" class="app-header"><summary><strong>App header</strong><span>Packages & imports</span></summary><div data-part="app-header-source" class="app-header-editor"></div></details>
+  <section data-part="notebook" aria-label="Notebook cells" tabindex="-1" aria-describedby="navigation-help"><div data-part="cells"></div></section>
+  <section data-part="source-pane" hidden><div class="source-heading"><p data-part="raw-help">Complete editable source</p><button data-part="back-notebook">← Notebook</button></div><div data-part="source" class="raw"></div></section>
+  </div></div>
+  <footer class="status-bar" data-part="status-bar"><div class="status-left"><span data-part="status" role="status">Loading the local compiler…</span><span data-part="selection-status" class="selection-status" role="status"></span></div>
+  <div class="status-right"><span data-part="engine-status" class="engine-status" title="Last response: worker time, evaluated and reused results, worker memory" hidden>—</span><span data-part="save-status" role="status">Opening browser storage…</span></div></footer>
+</section></template>
+<p id="navigation-help" class="sr-only">Escape selects a cell. Arrow keys move between cells; Shift plus arrows extends the selection. Enter edits. Use your usual copy, cut and paste shortcuts for selected cells.</p>
+<dialog id="recent-dialog" aria-labelledby="recent-title"><div class="dialog-title"><h2 id="recent-title">Recent notebooks</h2><button data-close aria-label="Close recent notebooks">×</button></div><p id="recent-status" role="status">Notebooks saved in this browser.</p><div id="recent-list"></div></dialog>
+<dialog id="shortcuts-dialog" aria-labelledby="shortcuts-title"><div class="dialog-title"><h2 id="shortcuts-title">Keyboard shortcuts</h2><button data-close aria-label="Close keyboard shortcuts">×</button></div>
+  <p>Inside a cell, type and select text as usual. Press <kbd>Esc</kbd> to select the whole cell.</p>
+  <dl class="shortcuts"><dt>Enter</dt><dd>Edit the selected cell</dd><dt>↑ / ↓</dt><dd>Select previous / next cell</dd><dt>Shift ↑ / ↓</dt><dd>Extend or shrink the cell selection</dd><dt>⌘ / Ctrl A</dt><dd>Select all cells</dd><dt>⌘ / Ctrl C, X, V</dt><dd>Copy, cut, paste cells after the selection</dd><dt>A / B</dt><dd>Insert code above / below the selection</dd><dt>Delete / Backspace</dt><dd>Delete selected cells (undoable)</dd><dt>⌘ / Ctrl Enter</dt><dd>Run the current cell</dd><dt>Shift Enter</dt><dd>Run, then select the next cell</dd><dt>Alt Enter</dt><dd>Insert below, then run the current cell</dd><dt>⌘ / Ctrl Z</dt><dd>Undo (add Shift to redo)</dd><dt>⌘ / Ctrl S</dt><dd>Save to file</dd><dt>⇧ ⌘ / Ctrl S</dt><dd>Save as</dd><dt>?</dt><dd>Show this help in cell selection mode</dd></dl>
+  <h3>While editing text</h3><dl class="shortcuts"><dt>↑ / ↓</dt><dd>Move a line; cross to the adjacent cell at an edge</dd><dt>Page Up / Down</dt><dd>Move one editor page, preserving the column</dd><dt>Cmd ↑ / ↓</dt><dd>Jump to the first / last line; cross to the adjacent cell when already there</dd><dt>Home / Cmd ←</dt><dd>Move to indentation, then the start of the line</dd><dt>Ctrl Space</dt><dd>Complete a checked notebook name (with its type)</dd><dt>F2</dt><dd>Rename the binding under the cursor</dd><dt>Hover a name</dt><dd>Show its checked type</dd><dt>⌘ / Ctrl /</dt><dd>Comment/uncomment the current or selected lines</dd><dt>⌘ / Ctrl F</dt><dd>Find and replace in the active notebook</dd><dt>⇧ ⌘ / Ctrl F</dt><dd>Find and replace in the active notebook</dd><dt>⇧ ⌘ / Ctrl −</dt><dd>Split cell at cursor</dd><dt>Shift M</dt><dd>Merge selected cells (cell selection mode)</dd><dt>Alt / Option click</dt><dd>Add a cursor</dd><dt>⌘ / Ctrl Alt ↑ / ↓</dt><dd>Add a cursor above / below</dd><dt>⌘ / Ctrl D</dt><dd>Select the next occurrence</dd><dt>⌘ / Ctrl Shift L</dt><dd>Select all occurrences</dd><dt>Alt Shift drag</dt><dd>Select a rectangle</dd></dl><p>Multiple cursors edit within one cell. Shift extends text selections without leaving the cell. Vertical motion keeps its intended column across shorter lines and cells.</p>
+  <p>Use the triangle beside a cell to collapse or expand it, including Markdown. Arrow keys connect the App header and the first cell in both editing and cell-selection mode. Click a cell number to select it; Shift-click to select a range. Open ⋯ on any selected cell to move, collapse/expand, or merge the group. Click prose to edit Markdown. Tab moves between controls; it indents in an editor. Press Esc first to navigate controls.</p>
+</dialog>
+<dialog id="share-dialog" aria-labelledby="share-title"><div class="dialog-title"><h2 id="share-title">Export & share</h2><button data-close aria-label="Close export">×</button></div>
+<p><label>Export as <select id="share-type"><option value="link">Self-contained link (copy to clipboard)</option><option value="bundle">Roclet bundle (.roclet.zip)</option><option value="report">Static report (.html)</option><option value="site">Interactive site (.site.zip)</option></select></label></p>
+<p><label><input type="checkbox" id="share-results"> Include current result snapshots</label><br><label><input type="checkbox" id="share-debug"> Include debug messages from this run</label><br><label><input type="checkbox" id="share-source" checked> Show code in the static report</label></p>
+<p>Roclet bundles include the source, attachments, project files, cell structure, and compiler identity. Open them in a compatible version of Roclet. Reports open directly in a browser. Interactive sites include Roclet and the compiler for hosting on HTTPS or localhost. Existing saved-output comments stay part of the source. Nothing is uploaded.</p>
+<p>A self-contained link carries the notebook source plus a diff against the pinned rocrograd base. It stays in the URL fragment, so it is never uploaded and works on a static host.</p>
+<p>Roc downloads are runnable scripts. Rich outputs use a pinned Display package, which Roc downloads automatically. Roclet supplies it offline.</p>
+<button id="export-share">Download export</button><p id="share-status" role="status"></p></dialog>
+<dialog id="offline-dialog" aria-labelledby="offline-title"><div class="dialog-title"><h2 id="offline-title">Offline & storage</h2><button data-close aria-label="Close offline settings">×</button></div>
+<p id="offline-state" role="status">Not prepared for offline use</p><button id="prepare-offline">Prepare for offline use</button>
+<p>This installs a verified copy of Roclet and its compiler. Bookmark this Roclet address, then reopen it to edit and run without a network connection. Updates take effect after all Roclet tabs are closed.</p>
+<p id="storage-state" role="status"></p><button id="persist-storage">Keep browser storage</button><p>Browser drafts belong to this origin and profile. Keep downloaded copies of important notebooks.</p></dialog>
+<dialog id="attachments-dialog" aria-labelledby="attachments-title">
+<div class="dialog-title"><h2 id="attachments-title">Attachments</h2><button data-close aria-label="Close attachments">×</button></div>
+<p class="attachment-intro">Keep a copy of your data with this notebook. Files stay in your browser and are included in Roclet bundles.</p>
+<div id="attachment-controls">
+<div id="attachment-drop"><span>Drop files here, or</span> <button id="attachment-add" class="attachment-primary">Choose files…</button><small>Up to 16 MiB per notebook · text and binary files</small></div>
+<input id="attachment-upload" type="file" multiple hidden aria-label="Choose attachments">
+<input id="attachment-replacement" type="file" hidden aria-label="Choose replacement file">
+<p id="attachment-count" class="attachment-muted"></p>
+<p id="attachment-empty">No attachments yet. Add a CSV, JSON, image, or another file to get started.</p>
+<div class="attachment-layout"><nav id="attachment-list" aria-label="Attached files"></nav>
+<section id="attachment-details" hidden aria-label="Selected attachment">
+<label for="attachment-path">Path in this notebook</label><div class="attachment-path-row"><input id="attachment-path" spellcheck="false" autocomplete="off"><button id="attachment-rename">Update path</button></div>
+<small class="attachment-muted">Use a relative path such as data/measurements.csv. Changing it also requires updating your import.</small>
+<p id="attachment-meta" class="attachment-muted"></p>
+<div class="attachment-actions"><button id="attachment-replace">Replace file…</button><button id="attachment-download">Download file</button><button id="attachment-remove">Remove</button></div>
+<div class="attachment-code"><label for="attachment-kind">Use in Roc as</label> <select id="attachment-kind"><option value="text">UTF-8 text · Str</option><option value="bytes">Raw bytes · List(U8)</option></select>
+<div class="attachment-path-row"><textarea id="attachment-import" readonly rows="2" spellcheck="false" aria-label="Roc import"></textarea><button id="attachment-copy">Copy import</button></div></div>
+<h3 id="attachment-preview-label">Preview</h3><pre id="attachment-preview"></pre><small id="attachment-preview-note" class="attachment-muted"></small>
+</section></div></div>
+<div class="attachment-status-row"><p id="attachment-status" role="status" aria-live="polite"></p><button id="attachment-undo" hidden>Undo</button></div>
+<p class="attachment-footnote">Save a <strong>Roclet bundle</strong> to take your data with you. A .roc or .md source file contains only the notebook code and prose.</p>
+</dialog>
+<dialog id="gist-dialog" aria-labelledby="gist-title"><div class="dialog-title"><h2 id="gist-title">Open GitHub Gist</h2><button data-close aria-label="Close Gist import">×</button></div>
+<form id="gist-form"><p><label>Gist URL or ID <input id="gist-url" required placeholder="https://gist.github.com/…"></label></p><p><label>Notebook filename (optional) <input id="gist-file" placeholder="notebook.roc"></label></p><p>Open an editable copy with its supporting files. Changes are saved in this browser.</p><p id="gist-status" role="status"></p><button id="gist-submit" type="submit">Open copy</button></form></dialog>
+<dialog id="project-dialog" aria-labelledby="project-title"><div class="dialog-title"><h2 id="project-title">Project files</h2><button data-close aria-label="Close project files">×</button></div>
+<p>Add Roc modules and text files beside your notebook. Import a module with <code>import Geometry</code>. Download a Roclet bundle to include these files.</p>
+<p><label class="file-label">Add files…<input id="project-upload" type="file" multiple accept=".roc,.json,.csv,.txt,text/plain" aria-label="Add project files"></label></p>
+<p><label>File <select id="project-select" aria-label="Project file"></select></label><button id="project-remove">Remove file</button></p>
+<p><label>Path <input id="project-path" aria-label="Project file path" placeholder="Geometry.roc"></label></p>
+<textarea id="project-source" aria-label="Project file source" rows="12" spellcheck="false"></textarea>
+<button id="project-save">Save file</button><p id="project-status" role="status"></p>
+</dialog>
+<dialog id="package-dialog" aria-labelledby="package-title"><div class="dialog-title"><h2 id="package-title">Load package bundle</h2><button data-close aria-label="Cancel package loading">×</button></div>
+<p>This package couldn't be downloaded automatically. Its host may block browser access, or the network may be unavailable.</p>
+<p><a id="package-download" target="_blank" rel="noopener noreferrer">Download bundle ↗</a></p>
+<p id="package-url" class="quiet" style="overflow-wrap:anywhere"></p><p id="package-needed" class="quiet" hidden></p>
+<p>Download the <code>.tar.zst</code> file, then load it below. Roclet verifies the package hash before using it and caches verified bundles in this browser. Additional dependencies may ask for their own bundle.</p>
+<button id="package-load">Load bundle…</button><input id="package-file" type="file" accept=".tar.zst" aria-label="Load downloaded package bundle" hidden>
+<button data-close>Cancel</button><p id="package-status" role="status" aria-live="polite"></p>
+<details><summary>Download details</summary><pre id="package-error" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre></details>
+</dialog>
+<dialog id="side-dialog" aria-labelledby="side-title"><div class="dialog-title"><h2 id="side-title">Open side by side</h2><button data-close aria-label="Close side by side">×</button></div>
+<p>Choose a notebook for the right panel. Each panel has its own compiler worker, undo history and status.</p><div id="side-choices" class="side-choices"></div></dialog>
+<dialog id="dependencies-dialog" aria-labelledby="dependencies-title"><div class="dialog-title"><h2 id="dependencies-title">Dependencies & timing</h2><button data-close aria-label="Close dependencies">×</button></div><div id="dependencies-content"></div></dialog>
+<dialog id="rename-dialog" aria-labelledby="rename-title"><div class="dialog-title"><h2 id="rename-title">Rename binding</h2><button data-close aria-label="Close rename">×</button></div><p>Update this definition and its resolved references across the notebook.</p><input id="rename-name" aria-label="New binding name" autocomplete="off"><button id="rename-apply">Rename</button><p id="rename-error" role="status"></p></dialog>
+<dialog id="generated-dialog" aria-labelledby="generated-title"><div class="dialog-title"><h2 id="generated-title">Runnable Roc</h2><button data-close aria-label="Close runnable Roc">×</button></div><pre id="generated"></pre></dialog>
+<script type="importmap">{
+  "imports": {
+    "@codemirror/state": "./vendor/editor/codemirror-state.mjs",
+    "@codemirror/view": "./vendor/editor/codemirror-view.mjs",
+    "@codemirror/commands": "./vendor/editor/codemirror-commands.mjs",
+    "@codemirror/language": "./vendor/editor/codemirror-language.mjs",
+    "@codemirror/search": "./vendor/editor/codemirror-search.mjs",
+    "@lezer/markdown": "./vendor/editor/lezer-markdown.mjs",
+    "@lezer/highlight": "./vendor/editor/lezer-highlight.mjs",
+    "@marijn/find-cluster-break": "./vendor/editor/marijn-find-cluster-break.mjs",
+    "crelt": "./vendor/editor/crelt.mjs",
+    "style-mod": "./vendor/editor/style-mod.mjs",
+    "w3c-keyname": "./vendor/editor/w3c-keyname.mjs",
+    "@lezer/common": "./vendor/editor/lezer-common.mjs",
+    "@lezer/lr": "./vendor/editor/lezer-lr.mjs",
+    "@codemirror/streamparser": "./vendor/editor/codemirror-streamparser.mjs"
+  }
+}</script>
+<script type="module" id="notebook-bootstrap">
+try {
+  const { startNotebook } = await import('./edit.mjs');
+  await startNotebook();
+} catch (error) {
+  dispatchEvent(new CustomEvent('roclet-startup-error', {detail:error}));
+}
+</script>
 </body>
 </html>

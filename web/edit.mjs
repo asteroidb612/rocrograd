@@ -14,7 +14,7 @@ import { CompilerHighlighter } from './roc-highlighting.mjs';
 import { DraftStore } from './edit-store.mjs';
 import { PackagePrompts } from './package-dialog.mjs';
 import { NotebookPanel, closeMenus, showHelp } from './notebook-panel.mjs';
-import { Workbench, clonePanel, examples, exampleTitle, rocrogradExamples, isRocrogradExample, parseLayout, statusDot, engineDetailsKey, readPreference, writePreference } from './workbench.mjs';
+import { Workbench, clonePanel, examples, exampleTitle, rocrogradExamples, parseLayout, statusDot, engineDetailsKey, readPreference, writePreference } from './workbench.mjs';
 const $ = id => document.getElementById(id);
 let compilerManifest, libraryToken = 0, bench, rocrogradBase = null;
 const storage = (() => { try { return globalThis.localStorage; } catch { return null; } })();
@@ -23,9 +23,10 @@ const preferences = { engineDetails: readPreference(storage, engineDetailsKey) }
 const active = () => bench.active;
 export const workbench = () => bench;
 const ready = () => document.documentElement.dataset.startup === 'ready';
-// Mark the rocrograd toolbar button for the example that is open.
-const showRocrogradExample = name => {
-  for (const button of document.querySelectorAll('#rocrograd-examples button')) button.setAttribute('aria-pressed', String(button.dataset.example === name));
+// Mark the toolbar button for the notebook on screen, however it was opened.
+// Examples are recognised by title, which restored drafts and share links keep.
+const showRocrogradExample = title => {
+  for (const button of document.querySelectorAll('#rocrograd-examples button')) button.setAttribute('aria-pressed', String(button.textContent === title));
 };
 // The Recent notebooks dialog lists drafts for the panel active when it was
 // opened. Opening goes through the workbench, so a draft already open in the
@@ -95,6 +96,10 @@ function reflectHeader(reason) {
   const notebook = active().notebook;
   if (!notebook?.state) return;
   const s = notebook.state;
+  showRocrogradExample(s.title);
+  // A reload returns to this draft without naming it in the address. Startup
+  // reads the previous value first, so it is only replaced once ready.
+  if (ready() && history.state?.rocrogradDraft !== s.id) history.replaceState({rocrogradDraft:s.id}, '');
   for (const button of $('format').querySelectorAll('[data-format]')) button.setAttribute('aria-pressed', button.dataset.format === s.format);
   $('recovery-copy').hidden=!/^Not saved/.test(notebook.saveStatus);
   $('undo').disabled = !notebook.history.length; $('redo').disabled = !notebook.future.length;
@@ -328,7 +333,7 @@ function bind() {
       const target=active();
       rocrogradStatus('Opening…');
       return target.perform(async()=>{
-        try {await bench.load(target,{example:example.name});showRocrogradExample(example.name);}
+        try {await bench.load(target,{example:example.name});}
         finally {rocrogradStatus('');}
       });
     };
@@ -445,7 +450,13 @@ try {
   const layout = parseLayout(location.href);
   const launch = new URL(location.href);
   const id = launch.searchParams.get('notebook'), fresh = launch.searchParams.get('new') === '1';
-  await notebook.initialize({id, fresh});
+  // The published root page names a default example. A fresh visit opens it; a
+  // reload returns to the draft that was on screen, keeping any edits.
+  const defaultExample = document.documentElement.dataset.defaultExample;
+  const asked = ['notebook','new','example','gist','publication','file'].some(name => launch.searchParams.has(name)) || !!readNotebookLinkHash(location.hash);
+  let resume = !asked && defaultExample ? history.state?.rocrogradDraft : null;
+  if (resume && !validDraft(await notebook.store.get(resume).catch(() => null))) resume = null;
+  await notebook.initialize({id: id ?? resume, fresh});
   if (id || fresh) {launch.searchParams.delete('notebook');launch.searchParams.delete('new');history.replaceState(null,'',launch.pathname+launch.search+launch.hash);}
   if (readNotebookLinkHash(location.hash)) {
     clearTimeout(notebook.timer);
@@ -463,12 +474,11 @@ try {
     await openLocal(panel,serverProject.handle(localPath));
     const url=new URL(location.href);url.searchParams.delete('file');history.replaceState(null,'',url.pathname+url.search+url.hash);
   }
-  const example=new URL(location.href).searchParams.get('example');
+  const example=new URL(location.href).searchParams.get('example') ?? (!asked && !resume ? defaultExample : null);
   if (example) {
     clearTimeout(notebook.timer);
     try {
       await bench.load(panel,{example});
-      if(isRocrogradExample(example)) showRocrogradExample(example);
       const url=new URL(location.href);url.searchParams.delete('example');history.replaceState(null,'',url.pathname+url.search+url.hash);
     } catch(error) {panel.notice(`Example could not be opened: ${error.message}`);}
   }
@@ -502,6 +512,7 @@ try {
   $('notebook-app').inert = false;
   document.documentElement.dataset.startup = 'ready';
   document.documentElement.dataset.ready = 'true';
+  reflectHeader('status');
   bench.holdScheduling = false;
   await checkDisk();
   for (const target of bench.panels) target.notebook.resumeScheduling();

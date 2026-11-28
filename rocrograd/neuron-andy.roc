@@ -6,43 +6,37 @@ import roclet.Display
 import Net
 
 # %%
+# # Rocrograd
+#
+# Basic Neural Networks in Roc
+#
+# Goals
+# 1) Make it pleasant to explore the design space of neural networks.
+#   I am making a game and I have a feature in mind which depends on users training networks.
+#   So I want a nice way to explore and share ideas for that.
+#   There's some bugs in the current implementation, but I'm not fixing them until I really understand what's wrong (But thanks for offering, claude).
+#
+# 2) Learn the performance limits of networks written in pure roc vs with platform support, tensors, GPU, etc
+#   I have not done any performance-aware programming on this yet.
+#   I ran a small benchmark against Andrej Karpathy's micrograd and George Hotz's tinygrad, and rocrograd is very slow.
+#   But once the design settles a bit, there will be a lot of improvements to explore.
+
+# %%
+# # Basic autodifferentiation example
+
+# %%
 net : Net
 net =
-    \\
     \\    x1 = 2
     \\    x2 = 0
-    \\
     \\    w1 = -3
     \\    w2 = 1
-    \\
     \\    b  = 6.8813735870195432
     \\
     \\    o  = tanh(x1*w1 + x2*w2 + b)
-    \\
 
-# %%
-# # Karpathy's neuron, in andy
-#
-# The cell above is the whole network, written in andy, rocrograd's little
-# expression language: one `name = expression` per line, with `+ - * /`,
-# parentheses, and `tanh(...)`. Edit it and the graph below redraws. Intermediate results are
-# named by their canonical text, so `x1*w1` becomes the shared node `x1 * w1`.
-# The whole notebook is pure Roc, evaluated in WebAssembly in your browser.
-
-# %%
-# ## Backprop
-# A single sweep from `o` fills in every gradient: the derivative of `o` with
-# respect to each node.
-
-# %%
 after = Net.backprop_from(net, "o")
 
-# %%
-# ## The computation graph
-# Every value is a box showing its data and gradient, and every operation is a
-# circle. The layout is done in pure Roc by `Net.svg`.
-
-# %%
 out_svg = match Net.svg_of(after, "o") {
     Ok(svg) => Display.svg("Computation graph for o, after backprop", svg)
     Err(_) => Display.text("There is no node named o.")
