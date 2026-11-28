@@ -1,0 +1,55 @@
+{
+  "protocol": 1,
+  "compilerRepository": "https://github.com/roc-lang/roc",
+  "compilerCommit": "f7bef6b38f23797eb34b291ced98af71ea37dd3b",
+  "zigVersion": "0.17.0",
+  "nativeOptimize": "ReleaseFast",
+  "wasmOptimize": "ReleaseFast",
+  "host": "linux-x86_64",
+  "inputs": {
+    "build.zig": "9f5596aa24f5eee901e0a486b66af9e761f561084fa55ef349d34e2260b82dea",
+    "build.zig.zon": "3d984d98565a0edfc653133f24b02c581d5601343e81defa2f07d4d9fec04c50",
+    "tools/prepare-compiler.sh": "6b611396987f191760cb8852b0aff7a21f82419c6bca9e11a17f3f5508a4cca1",
+    "tools/compress-builtins.zig": "e156555efd01e267a80b736dc21853ceb025e664331f23faf64a2716a081391a",
+    "compiler-adapter/embedding.patch": "0ae2b4bcbc3917e8a378f490c8b120f4cfd05fee9c515fe7fff26cae5320b551",
+    "compiler-adapter/engine.zig": "9369a12b1a3ba71a6ce43210700e3d3d08646f1bc180a90118ea4adf6f9ceab3",
+    "compiler-adapter/notebook.zig": "a607da5b3f7c25904f5566934c671ed7faa6dc8a63dfd2a8dc26d71091bb4ab9",
+    "compiler-adapter/analysis.zig": "743c8c4b7ebc3d0eac2f476b1ccfec8cc80342a8bb8ef8178db8ae7f8d3f84ca",
+    "compiler-adapter/script.zig": "4f3d7b8baa59799df991d5c341aae1527ed2be0fc81c4ce78fbf596dce115d31",
+    "compiler-adapter/engine_state.zig": "8c09c4b86daecdb978a13f0592f55d07c2264ea90512b60be89cc56f2a8d975b",
+    "compiler-adapter/display.zig": "c736638cbd96644ae0ac625370e7957c873d0d3356bcac60a1ef39362ef610f6",
+    "compiler-adapter/image.zig": "23d20f1896d8b088bf891997deb4c1e66501617f10a6a0ddc03fd5854b6f9561",
+    "compiler-adapter/workspace.zig": "48e44a7691334c2aaa0afd8f8172894445f35eaccfe94279fd0c02751bf3a8ba",
+    "compiler-adapter/platform.zig": "6de143db629970ead6e8056171db107c809d93093fb0bc43e4ea52a131b836f8",
+    "compiler-adapter/platform/main.roc": "e7948e7dea8a0c24725f7e2199222e87e16e9c9743380b659deeeab9c9498f05",
+    "compiler-adapter/platform/Echo.roc": "7a7a987393746f89ddb7651d223cbf03430d7fdb8f3e1be3eff091c8d03c6ac7",
+    "tools/build-tool.zig": "7d36d0bb67c220221e2c262d386b134b36b4a32de1eaf9047bcc0fd6324fd763",
+    "compiler.lock.json": "4aef5bfe94f4d4f6bfe91b55b4e11874e794fd72ac299ad461c253d2d7ca50e0",
+    "compiler-adapter/bridge.zig": "3d427db248388839050c05e1f1eac55e32411708a2862c96ddab6a36dcde724b",
+    "compiler-adapter/native.zig": "f4bc2e33d1db9ffb17bc814a45c274a18fc9d2c99fd0756326752d42d2c4b815",
+    "compiler-adapter/syntax.zig": "e1f3260ef0dbf514e41b393f7feafdd461129afa6fe7deed8664a360d5f72712",
+    "compiler-adapter/document.zig": "e452bbf50c54dc85043a105710d7d804834669289fad82898c4efe5a0b0b4100",
+    "compiler-adapter/document_frontend.zig": "d32b93df457871ed5c6fb84bdb71efd98441275a85d592a3fb06e13bb67febb1",
+    "vendor/md4c/md4c.c": "22f5a470593f6b800d11f9279155361b1d09c23c2d866fe572cd1ec7adbfd502",
+    "vendor/md4c/md4c.h": "4efd19bf7ec270691d5b4189f496886e421768a814b5e817eb945aa85e859f18",
+    "vendor/md4c/roclet-md.h": "a8dc345d23b0f118ab645e7c51773c0a3ee2a7a135d4d78b901fdd0067060006",
+    "vendor/roclet-display/Display.roc": "6ceee865a5daa3f430cd38431fa8185b149571da54648e729f5c052dc2c4d29c",
+    "vendor/roclet-display/Input.roc": "b8015ae0047fb04aabe718e23e3c241bd98ea7fedfdbb202e381341d51917abc",
+    "vendor/roclet-display/InputValues.roc": "67b3b2b5072613c49365b44c34c5e1dc5ce4debded3422a08be7ddced1b1dff1",
+    "dependencies/roclet-display-url.txt": "af532d3550149285e31296ae40ec8dc969ebde7edcc69b4b2c8942238ade9f2c"
+  },
+  "artifacts": {
+    "roclet-native": {
+      "bytes": 202066928,
+      "sha256": "3f681322cc202d4183a11786a48c41601929c5463c6c6f4fb5a6eb1c25eb396c"
+    },
+    "roclet.wasm": {
+      "bytes": 29594464,
+      "sha256": "5f1fc3fcd758b53642bda129e128e496a8351f062d4e75eb3031e401ceedc8bc"
+    },
+    "display.json": {
+      "bytes": 6670,
+      "sha256": "421a1dd0f3f38527f404645471c26756c2c999e78cd0f678a06271eef094e090"
+    }
+  }
+}
