@@ -11,17 +11,6 @@ import Net
 # Basic Neural Networks in Roc
 #
 # Inspired by Andrej's videos: <https://www.youtube.com/watch?v=VMj-3S1tku0>
-#
-# Goals
-# 1) Make it pleasant to explore the design space of neural networks.
-#   I am making a game and I have a feature in mind which depends on users training networks.
-#   So I want a nice way to explore and share ideas for that. Roc made it easy to add a Domain Specific Language (see code below), which is much nicer than the [plain Roc](https://asteroidb612.github.io/rocrograd/?example=neuron-roc), which has a state to pass around.
-#   There's some bugs in the current implementation, but I'm not fixing them until I really understand what's wrong (But thanks for offering, claude).
-#
-# 2) Learn the performance limits of networks written in pure roc vs with platform support, tensors, GPU, etc
-#   I have not done any performance-aware programming on this yet.
-#   I ran a small benchmark against Andrej Karpathy's micrograd and George Hotz's tinygrad, and rocrograd is very slow.
-#   But once the design settles a bit, there will be a lot of improvements to explore.
 
 # %%
 # # Basic autodifferentiation example
@@ -43,6 +32,18 @@ out_svg = match Net.svg_of(after, "o") {
     Ok(svg) => Display.svg("Computation graph for o, after backprop", svg)
     Err(_) => Display.text("There is no node named o.")
 }
+
+# %%
+# Goals
+# 1) Make it pleasant to explore the design space of neural networks.
+#   I am making a game and I have a feature in mind which depends on users training networks.
+#   So I want a nice way to explore and share ideas for that. Roc made it easy to add a Domain Specific Language (see code above), which is much nicer than the [plain Roc](https://asteroidb612.github.io/rocrograd/?example=neuron-roc), which has a state to pass around.
+#   There's some bugs in the current implementation, but I'm not fixing them until I really understand what's wrong (But thanks for offering, claude).
+#
+# 2) Learn the performance limits of networks written in pure roc vs with platform support, tensors, GPU, etc
+#   I have not done any performance-aware programming on this yet.
+#   I ran a small benchmark against Andrej Karpathy's micrograd and George Hotz's tinygrad, and rocrograd is very slow.
+#   But once the design settles a bit, there will be a lot of improvements to explore.
 
 # %% generated
 display! = |value| echo!("${Str.inspect(value)}\n")
