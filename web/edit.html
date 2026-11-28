@@ -82,7 +82,21 @@ html,body { height:100%; } body { height:100dvh; overflow:hidden; display:grid; 
 .document-bar .rocrograd-primary:hover { filter:brightness(1.1); }
 #rocrograd-status { color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:14rem; }
 #rocrograd-status:empty { display:none; }
-@media (max-width: 899px) { .rocrograd-bar { padding:.3rem .6rem; } .rocrograd-label,#rocrograd-status { display:none; } .document-bar #rocrograd-status + .rocrograd-primary { margin-left:auto; } .rocrograd-bar,.rocrograd-examples { gap:.3rem; } .rocrograd-bar button { padding:.25rem .4rem; } }
+/* Library source: buttons at the right of the bar open a large read-only view. */
+.rocrograd-sources { display:flex; align-items:center; gap:.3rem; margin-left:auto; }
+.rocrograd-sources span { color:var(--muted); }
+.rocrograd-bar .rocrograd-sources button { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; }
+#source-dialog { width:min(1000px,calc(100vw - 2rem)); max-width:1000px; height:85vh; padding:1.2rem; }
+#source-dialog[open] { display:flex; flex-direction:column; overflow:hidden; }
+.source-tabs { display:flex; gap:.2rem; margin-top:.8rem; border-bottom:1px solid var(--line); }
+.source-tabs [role=tab] { border-radius:6px 6px 0 0; border-bottom:2px solid transparent; font:.82rem ui-monospace,SFMono-Regular,Menlo,monospace; }
+.source-tabs [role=tab][aria-selected=true] { border-bottom-color:var(--accent); color:var(--accent); }
+#source-note { margin:.5rem 0; }
+#source-body { flex:1 1 auto; min-height:0; border:1px solid var(--line); border-radius:7px; background:var(--surface); overflow:hidden; }
+#source-body .cm-editor { height:100%; }
+#source-body .cm-editor .cm-scroller { max-height:none; }
+#source-body .cm-editor .cm-gutters { background:var(--surface); color:var(--muted); border-right:1px solid var(--line); }
+@media (max-width: 899px) { .rocrograd-sources { margin-left:0; } .rocrograd-sources span { display:none; } .rocrograd-bar { flex-wrap:wrap; padding:.3rem .6rem; } .rocrograd-label,#rocrograd-status { display:none; } .document-bar #rocrograd-status + .rocrograd-primary { margin-left:auto; } .rocrograd-bar,.rocrograd-examples { gap:.3rem; } .rocrograd-bar button { padding:.25rem .4rem; } }
 .header-menus > .popover > summary { padding:.2rem .5rem; font-size:.82rem; }
 .header-menus .menu-panel { left:0; right:auto; top:calc(100% + 5px); }
 .workbench { min-height:0; min-width:0; display:grid; grid-template-columns:minmax(0,1fr); }
@@ -273,10 +287,16 @@ dialog { background:var(--page); }
 <div class="rocrograd-bar" role="toolbar" aria-label="rocrograd examples">
   <span class="rocrograd-label">rocrograd</span>
   <div id="rocrograd-examples" class="rocrograd-examples" role="group" aria-label="rocrograd examples"></div>
+  <div id="rocrograd-sources" class="rocrograd-sources" role="group" aria-label="rocrograd source"><span aria-hidden="true">Source</span></div>
 </div>
 <div class="panel-tabs" id="panel-tabs" role="tablist" aria-label="Open notebooks" hidden></div>
 <main class="workbench" id="workbench" data-panels="1" data-layout="single"></main>
 </div>
+<dialog id="source-dialog" aria-labelledby="source-title"><div class="dialog-title"><h2 id="source-title">rocrograd source</h2><button data-close aria-label="Close source">×</button></div>
+  <div id="source-tabs" class="source-tabs" role="tablist" aria-label="Source files"></div>
+  <p id="source-note" role="status"></p>
+  <div id="source-body" role="tabpanel"></div>
+</dialog>
 <dialog id="snippet-dialog" aria-labelledby="snippet-dialog-title">
   <h2 id="snippet-dialog-title">Insert</h2><p class="snippet-muted" data-snippet="target"></p>
   <div class="snippet-filters"><input data-snippet="search" type="search" aria-label="Search snippets" placeholder="Search widgets, charts, snippets…"><select data-snippet="category" aria-label="Snippet category"></select></div>

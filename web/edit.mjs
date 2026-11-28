@@ -9,6 +9,7 @@ import { captureExport, exportBundle, importBundle, exportReport, exportSite, do
 import { validDraft, independentCopy } from './edit-model.mjs';
 import { loadBase, encodeNotebookLink, decodeNotebookLink, readNotebookLinkHash } from './rocrograd-share.mjs';
 import { editorFor } from './cell-editor.mjs';
+import { bindSourceViewer } from './rocrograd-source.mjs';
 import { CompilerHighlighter } from './roc-highlighting.mjs';
 import { DraftStore } from './edit-store.mjs';
 import { PackagePrompts } from './package-dialog.mjs';
@@ -440,6 +441,7 @@ try {
   addEventListener('focus',checkDisk);
   notebook.dispose=()=>{removeEventListener('focus',checkDisk);highlighter.dispose();bench.dispose();};
   bind();
+  bindSourceViewer({highlighter, base:rocrogradBase, active});
   const layout = parseLayout(location.href);
   const launch = new URL(location.href);
   const id = launch.searchParams.get('notebook'), fresh = launch.searchParams.get('new') === '1';

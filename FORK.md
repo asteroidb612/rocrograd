@@ -18,6 +18,8 @@ The compiler is unchanged. The fork adds:
   buttons (Neuron with dsl, Neuron in roc, Example with dsl, Example in roc),
   and a primary **Copy share link** button at the right of the header. Roclet's
   own menus are collapsed behind the Roclet button by default;
+- **Expr.roc** and **Net.roc** buttons in that bar, which open a read-only,
+  highlighted view of the active notebook's copy of each file;
 - a `Net` type module and `cli.roc` split, so the library is importable by both
   the CLI and browser notebooks.
 
@@ -38,6 +40,22 @@ python3 -m http.server 8000
 `fetch-runtime.py` downloads the published Roclet runtime into `artifacts/`,
 which is gitignored. If you want to build the adapter yourself, follow Roclet's
 normal build instructions instead; the host changes here do not require it.
+
+## Publish it
+
+The public copy is
+<https://asteroidb612.github.io/rocrograd/web/edit.html?example=rocrograd>,
+served by GitHub Pages from the `gh-pages` branch of `asteroidb612/rocrograd`.
+After fetching the runtime and testing locally, deploy from the repository root:
+
+```bash
+python3 roclet/tools/publish-pages.py             # publish
+python3 roclet/tools/publish-pages.py --dry-run   # show what would change
+```
+
+It needs `git` push access and a logged-in `gh`. It regenerates the base
+manifest and publishes your local `artifacts/`. If the library base differs from
+the published one, it stops unless you pass `--allow-new-base`.
 
 ## How links work
 
