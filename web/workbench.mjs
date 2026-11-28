@@ -22,10 +22,10 @@ export const examples = new Map([
 // with the pinned rocrograd library as its project files.
 export function rocrogradExamples() {
   return [
-    {name: 'rocrograd', path: '../rocrograd/neuron-andy.roc', title: 'Neuron with dsl'},
-    {name: 'rocrograd-neuron-api', path: '../rocrograd/neuron-api.roc', title: 'Neuron in roc'},
-    {name: 'rocrograd-expression', path: '../rocrograd/expression-andy.roc', title: 'Example with dsl'},
-    {name: 'rocrograd-expression-api', path: '../rocrograd/expression-api.roc', title: 'Example in roc'},
+    {name: 'neuron-dsl', path: '../rocrograd/neuron-andy.roc', title: 'Neuron with dsl'},
+    {name: 'neuron-roc', path: '../rocrograd/neuron-api.roc', title: 'Neuron in roc'},
+    {name: 'example-dsl', path: '../rocrograd/expression-andy.roc', title: 'Example with dsl'},
+    {name: 'example-roc', path: '../rocrograd/expression-api.roc', title: 'Example in roc'},
   ];
 }
 export const isRocrogradExample = name => rocrogradExamples().some(example => example.name === name);

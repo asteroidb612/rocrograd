@@ -34,7 +34,7 @@ python3 roclet/tools/fetch-runtime.py        # pinned compiler/runtime artifacts
 python3 roclet/tools/build-rocrograd-base.py # regenerate the base manifest
 cd roclet
 python3 -m http.server 8000
-# open http://127.0.0.1:8000/web/edit.html?example=rocrograd
+# open http://127.0.0.1:8000/web/edit.html?example=neuron-dsl
 ```
 
 `fetch-runtime.py` downloads the published Roclet runtime into `artifacts/`,
@@ -58,6 +58,12 @@ python3 roclet/tools/publish-pages.py --dry-run   # show what would change
 It needs `git` push access and a logged-in `gh`. It regenerates the base
 manifest and publishes your local `artifacts/`. If the library base differs from
 the published one, it stops unless you pass `--allow-new-base`.
+
+## Link to an example
+
+Append one of these to the site address, for instance in a notebook's Markdown:
+`?example=neuron-dsl`, `?example=neuron-roc`, `?example=example-dsl` or
+`?example=example-roc`.
 
 ## How links work
 
@@ -89,5 +95,5 @@ Check the examples, the toolbar, and share links in headless Chrome:
 ```bash
 cd roclet
 node tools/browser-check.mjs --chrome "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" \
-  --page "web/edit.html?example=rocrograd" --script tools/browser-rocrograd-probe.mjs
+  --page "web/edit.html?example=neuron-dsl" --script tools/browser-rocrograd-probe.mjs
 ```
