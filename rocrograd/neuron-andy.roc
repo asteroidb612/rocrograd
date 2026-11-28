@@ -10,6 +10,8 @@ import Net
 #
 # Basic Neural Networks in Roc
 #
+# Inspired by Andrej's videos: <https://www.youtube.com/watch?v=VMj-3S1tku0>
+#
 # Goals
 # 1) Make it pleasant to explore the design space of neural networks.
 #   I am making a game and I have a feature in mind which depends on users training networks.
