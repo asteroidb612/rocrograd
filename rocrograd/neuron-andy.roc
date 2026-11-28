@@ -15,7 +15,7 @@ import Net
 # Goals
 # 1) Make it pleasant to explore the design space of neural networks.
 #   I am making a game and I have a feature in mind which depends on users training networks.
-#   So I want a nice way to explore and share ideas for that.
+#   So I want a nice way to explore and share ideas for that. Roc made it easy to add a Domain Specific Language (see code below), which is much nicer than the [plain Roc](https://asteroidb612.github.io/rocrograd/?example=neuron-roc), which has a state to pass around.
 #   There's some bugs in the current implementation, but I'm not fixing them until I really understand what's wrong (But thanks for offering, claude).
 #
 # 2) Learn the performance limits of networks written in pure roc vs with platform support, tensors, GPU, etc
