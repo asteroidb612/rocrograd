@@ -10,16 +10,13 @@ The compiler is unchanged. The fork adds:
   `Expr.roc`, `Net.roc`, and `Graphviz.roc` sources;
 - a **self-contained link** export (`#r1.<base>.<payload>`) that stores the
   notebook source plus a line diff against that base;
-- four **rocrograd example notebooks** in `rocrograd/`: Karpathy's neuron and
-  his first `+`/`*` expression, each written in andy, the expression language
-  parsed by `Expr.roc` (`*-andy.roc`), and with the `Net` API (`*-api.roc`).
-  The neuron in andy is the “rocrograd: scalar autograd” demo on the home page;
-- a **rocrograd bar** under the editor header with always-visible example
-  buttons (Neuron with dsl, Neuron in roc, Example with dsl, Example in roc),
-  and a primary **Copy share link** button at the right of the header. Roclet's
+- one **rocrograd notebook**, `rocrograd/rocrograd.roc`: Karpathy's neuron,
+  written in andy, the expression language, and with the `Net` API. It is the
+  “rocrograd: scalar autograd” demo on the home page. The notebook holds its own
+  copy of the code in `Net.roc` and `Expr.roc` (without their tests) and imports
+  only `Graphviz.roc`, so a change to either file has to be copied into it;
+- a primary **Copy share link** button at the right of the header. Roclet's
   own menus are collapsed behind the Roclet button by default;
-- **Expr.roc** and **Net.roc** buttons in that bar, which open a read-only,
-  highlighted view of the active notebook's copy of each file;
 - a `Net` type module and `cli.roc` split, so the library is importable by both
   the CLI and browser notebooks.
 
@@ -34,7 +31,7 @@ python3 roclet/tools/fetch-runtime.py        # pinned compiler/runtime artifacts
 python3 roclet/tools/build-rocrograd-base.py # regenerate the base manifest
 cd roclet
 python3 -m http.server 8000
-# open http://127.0.0.1:8000/web/edit.html?example=neuron-dsl
+# open http://127.0.0.1:8000/web/edit.html?example=rocrograd
 ```
 
 `fetch-runtime.py` downloads the published Roclet runtime into `artifacts/`,
@@ -45,9 +42,11 @@ normal build instructions instead; the host changes here do not require it.
 
 The public copy is <https://asteroidb612.github.io/rocrograd/>, served by
 GitHub Pages from the `gh-pages` branch of `asteroidb612/rocrograd`. The publish
-script makes the root page the editor, opening the neuron-with-dsl example, and
+script makes the root page the editor, opening the rocrograd notebook, and
 moves Roclet's home page to `home.html`. Use `--preview` to serve that layout
-locally.
+locally. Unlike the published site, a preview tells the browser not to cache, and
+reloading its root page opens the notebook file again instead of the browser's
+saved draft.
 After fetching the runtime and testing locally, deploy from the repository root:
 
 ```bash
@@ -58,12 +57,6 @@ python3 roclet/tools/publish-pages.py --dry-run   # show what would change
 It needs `git` push access and a logged-in `gh`. It regenerates the base
 manifest and publishes your local `artifacts/`. If the library base differs from
 the published one, it stops unless you pass `--allow-new-base`.
-
-## Link to an example
-
-Append one of these to the site address, for instance in a notebook's Markdown:
-`?example=neuron-dsl`, `?example=neuron-roc`, `?example=example-dsl` or
-`?example=example-roc`.
 
 ## How links work
 
@@ -82,7 +75,7 @@ to a different library.
 
 ## Current status
 
-The starter notebook runs and the share-link round trip is exercised in Chrome.
+The notebook runs and the share-link round trip is exercised in Chrome.
 
 The computation graph is drawn in the notebook as SVG (`Net.svg` /
 `Net.svg_of`, built on `Graphviz.to_svg`). The layout is pure Roc: a
@@ -90,10 +83,10 @@ left-to-right layered layout with barycenter ordering, not real Graphviz.
 `Net.display` still returns an Edotor URL for the CLI. `Display.svg` caps markup at
 16 KiB; the neuron graph is about 4.5 KiB.
 
-Check the examples, the toolbar, and share links in headless Chrome:
+Check the notebook and share links in headless Chrome:
 
 ```bash
 cd roclet
 node tools/browser-check.mjs --chrome "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" \
-  --page "web/edit.html?example=neuron-dsl" --script tools/browser-rocrograd-probe.mjs
+  --page "web/edit.html?example=rocrograd" --script tools/browser-rocrograd-probe.mjs
 ```

@@ -15,20 +15,9 @@ export const examples = new Map([
   ['csv-attachments', ['../demos/05-csv-attachments.roc', 'A café sales report from a CSV attachment.roc', [{path:'data/cafe-sales.csv',url:'../demos/data/cafe-sales.csv'}]]],
   ['meeting-windows', ['../demos/06-meeting-windows.roc', 'Finding room for a design review.roc']],
   ['gist-garden', ['https://gist.github.com/lukewilliamboswell/ab17cb796239be901ec0436f919d39bb/e18a658e1aab0e79a4467143ac714c5aedec3c55', 'A garden plan from a Gist.roc']],
-  ...rocrogradExamples().map(({name, path, title}) => [name, [path, `${title}.roc`]]),
+  // Opens with the pinned rocrograd library as its project files.
+  ['rocrograd', ['../rocrograd/rocrograd.roc', 'Rocrograd.roc']],
 ]);
-
-// The rocrograd toolbar offers these, in this order. Every one of them opens
-// with the pinned rocrograd library as its project files.
-export function rocrogradExamples() {
-  return [
-    {name: 'neuron-dsl', path: '../rocrograd/neuron-andy.roc', title: 'Neuron with dsl'},
-    {name: 'neuron-roc', path: '../rocrograd/neuron-api.roc', title: 'Neuron in roc'},
-    {name: 'example-dsl', path: '../rocrograd/expression-andy.roc', title: 'Example with dsl'},
-    {name: 'example-roc', path: '../rocrograd/expression-api.roc', title: 'Example in roc'},
-  ];
-}
-export const isRocrogradExample = name => rocrogradExamples().some(example => example.name === name);
 export const exampleTitle = name => examples.get(name)?.[1].replace(/\.roc$/, '');
 
 // The right slot is named in the URL: a draft id, `new`, or `example:<name>`.
@@ -228,7 +217,8 @@ export class Workbench {
         return;
       }
       const record = openedDraft(source, entry[1]);
-      if (isRocrogradExample(request.example)) {
+      const rocrograd = request.example === 'rocrograd';
+      if (rocrograd) {
         const baseResponse = await this.fetch('./rocrograd-base.json');
         if (!baseResponse.ok) throw new Error('The rocrograd base manifest is unavailable.');
         const base = await baseResponse.json();
@@ -237,8 +227,8 @@ export class Workbench {
       if (current) await notebook.replace(record);
       else await notebook.initialize({ record });
       await notebook.mode('notebook');
-      // rocrograd examples are shared by link, so they skip the download reminder.
-      if (!isRocrogradExample(request.example)) panel.notice('Opened your own editable copy. Download a copy to keep your changes.');
+      // The rocrograd notebook is shared by link, so it skips the download reminder.
+      if (!rocrograd) panel.notice('Opened your own editable copy. Download a copy to keep your changes.');
       return;
     }
     throw new Error('Nothing to open.');

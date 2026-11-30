@@ -1,5 +1,5 @@
 import { EditorState, EditorSelection, Compartment, StateEffect, StateField, Prec, Transaction } from '@codemirror/state';
-import { EditorView, keymap, drawSelection, rectangularSelection, crosshairCursor, Decoration, hoverTooltip, lineNumbers } from '@codemirror/view';
+import { EditorView, keymap, drawSelection, rectangularSelection, crosshairCursor, Decoration, hoverTooltip } from '@codemirror/view';
 import { defaultKeymap, indentWithTab, addCursorAbove, addCursorBelow } from '@codemirror/commands';
 import { selectNextOccurrence, selectSelectionMatches, search, searchKeymap, openSearchPanel } from '@codemirror/search';
 import { Language, defineLanguageFacet, languageDataProp, syntaxHighlighting, HighlightStyle, indentUnit } from '@codemirror/language';
@@ -36,7 +36,7 @@ const theme=EditorView.theme({
   '.tok-code':{color:'var(--number, #9a5d37)'},'.tok-strike':{textDecoration:'line-through'},
 });
 export class CellEditor {
-  constructor(parent,{source='',kind='code',label='Cell source',positions,highlighter,onChange=()=>{},onFocus=()=>{},onSelection=()=>{},onComposition=()=>{},adjacent=()=>false,symbol=()=>null,completions=()=>[],onRename=()=>{},readOnly=false}={}) {
+  constructor(parent,{source='',kind='code',label='Cell source',positions,highlighter,onChange=()=>{},onFocus=()=>{},onSelection=()=>{},onComposition=()=>{},adjacent=()=>false,symbol=()=>null,completions=()=>[],onRename=()=>{}}={}) {
     this.completions=completions;
     this.highlighter=highlighter; this.kind=kind; this.syncing=false; this.destroyed=false;
     this.language=new Compartment(); this.accessible=new Compartment();
@@ -71,8 +71,6 @@ export class CellEditor {
         if(update.docChanged) { onChange(this.source,update.view.composing,update.state.selection.toJSON()); this.highlighter?.request(this); if(this.completion) this.complete(); }
         else if(update.selectionSet) {this.closeCompletion();onSelection(update.state.selection.toJSON());}
       }),
-      // A reader keeps selection, search and keyboard scrolling.
-      ...(readOnly?[EditorState.readOnly.of(true),EditorView.editable.of(false),EditorView.contentAttributes.of({tabindex:'0','aria-readonly':'true'}),lineNumbers()]:[]),
     ];
     this.view=new EditorView({parent,state:EditorState.create({doc:source,extensions})}); owners.set(this.view.dom,this);
     if(positions) this.restoreSelection(positions);

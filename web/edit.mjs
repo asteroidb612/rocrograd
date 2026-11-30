@@ -9,12 +9,11 @@ import { captureExport, exportBundle, importBundle, exportReport, exportSite, do
 import { validDraft, independentCopy } from './edit-model.mjs';
 import { loadBase, encodeNotebookLink, decodeNotebookLink, readNotebookLinkHash } from './rocrograd-share.mjs';
 import { editorFor } from './cell-editor.mjs';
-import { bindSourceViewer } from './rocrograd-source.mjs';
 import { CompilerHighlighter } from './roc-highlighting.mjs';
 import { DraftStore } from './edit-store.mjs';
 import { PackagePrompts } from './package-dialog.mjs';
 import { NotebookPanel, closeMenus, showHelp } from './notebook-panel.mjs';
-import { Workbench, clonePanel, examples, exampleTitle, rocrogradExamples, parseLayout, statusDot, engineDetailsKey, readPreference, writePreference } from './workbench.mjs';
+import { Workbench, clonePanel, examples, exampleTitle, parseLayout, statusDot, engineDetailsKey, readPreference, writePreference } from './workbench.mjs';
 const $ = id => document.getElementById(id);
 let compilerManifest, libraryToken = 0, bench, rocrogradBase = null;
 const storage = (() => { try { return globalThis.localStorage; } catch { return null; } })();
@@ -23,11 +22,6 @@ const preferences = { engineDetails: readPreference(storage, engineDetailsKey) }
 const active = () => bench.active;
 export const workbench = () => bench;
 const ready = () => document.documentElement.dataset.startup === 'ready';
-// Mark the toolbar button for the notebook on screen, however it was opened.
-// Examples are recognised by title, which restored drafts and share links keep.
-const showRocrogradExample = title => {
-  for (const button of document.querySelectorAll('#rocrograd-examples button')) button.setAttribute('aria-pressed', String(button.textContent === title));
-};
 // The Recent notebooks dialog lists drafts for the panel active when it was
 // opened. Opening goes through the workbench, so a draft already open in the
 // other panel is refused there with Go to it and an independent copy.
@@ -96,7 +90,6 @@ function reflectHeader(reason) {
   const notebook = active().notebook;
   if (!notebook?.state) return;
   const s = notebook.state;
-  showRocrogradExample(s.title);
   // A reload returns to this draft without naming it in the address. Startup
   // reads the previous value first, so it is only replaced once ready.
   if (ready() && history.state?.rocrogradDraft !== s.id) history.replaceState({rocrogradDraft:s.id}, '');
@@ -317,28 +310,14 @@ function bind() {
       }finally {button.disabled=false;}
     });
   };
-  // rocrograd toolbar: switch between the bundled examples, and copy a
-  // self-contained #r1. link (source plus a diff against the pinned library).
   // Roclet's own menus start collapsed behind the Roclet button.
   $('roclet-toggle').onclick=()=>{
     const open=$('roclet-menus').hidden;
     $('roclet-menus').hidden=!open;$('roclet-toggle').setAttribute('aria-expanded',String(open));
     $('roclet-toggle').title=open?"Hide Roclet's menus":"Show Roclet's menus";
   };
+  // Copy a self-contained #r1. link (source plus a diff against the pinned library).
   const rocrogradStatus=message=>{$('rocrograd-status').textContent=message;};
-  for(const example of rocrogradExamples()) {
-    const button=document.createElement('button');
-    button.type='button';button.textContent=example.title;button.dataset.example=example.name;button.setAttribute('aria-pressed','false');
-    button.onclick=()=>{
-      const target=active();
-      rocrogradStatus('Opening…');
-      return target.perform(async()=>{
-        try {await bench.load(target,{example:example.name});}
-        finally {rocrogradStatus('');}
-      });
-    };
-    $('rocrograd-examples').append(button);
-  }
   $('rocrograd-share').onclick=()=>{
     const target=active();
     return target.perform(async()=>{
@@ -446,15 +425,15 @@ try {
   addEventListener('focus',checkDisk);
   notebook.dispose=()=>{removeEventListener('focus',checkDisk);highlighter.dispose();bench.dispose();};
   bind();
-  bindSourceViewer({highlighter, base:rocrogradBase, active});
   const layout = parseLayout(location.href);
   const launch = new URL(location.href);
   const id = launch.searchParams.get('notebook'), fresh = launch.searchParams.get('new') === '1';
   // The published root page names a default example. A fresh visit opens it; a
-  // reload returns to the draft that was on screen, keeping any edits.
-  const defaultExample = document.documentElement.dataset.defaultExample;
+  // reload returns to the draft that was on screen, keeping any edits. A local
+  // preview opens the example on reload too, to show the latest file.
+  const {defaultExample, freshReload} = document.documentElement.dataset;
   const asked = ['notebook','new','example','gist','publication','file'].some(name => launch.searchParams.has(name)) || !!readNotebookLinkHash(location.hash);
-  let resume = !asked && defaultExample ? history.state?.rocrogradDraft : null;
+  let resume = !asked && defaultExample && freshReload === undefined ? history.state?.rocrogradDraft : null;
   if (resume && !validDraft(await notebook.store.get(resume).catch(() => null))) resume = null;
   await notebook.initialize({id: id ?? resume, fresh});
   if (id || fresh) {launch.searchParams.delete('notebook');launch.searchParams.delete('new');history.replaceState(null,'',launch.pathname+launch.search+launch.hash);}
